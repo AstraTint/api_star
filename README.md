@@ -81,7 +81,7 @@
 
 ### 环境要求
 
-- PHP 7.3+（推荐 7.4 / 8.0）
+- PHP 7.3
 - MySQL 5.5+ / MariaDB
 - PHP 扩展：mysqli、json、curl、gd（验证码）
 
@@ -213,7 +213,10 @@ curl -X GET "https://your-domain.com/api.php?api_id=1&name=张三&apikey=你的3
 > 直接请求接口原始地址的方式同样可用，见下方「调用方式」。
 
 ### 调用方式
-
+```
+require "../../function.php";
+addCount(api序号);
+```
 #### 公开接口（status=1）
 
 无需任何参数，直接请求接口地址：
