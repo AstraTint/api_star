@@ -99,7 +99,7 @@
 
 3. 确保 `Cache/` 目录可写
 4. 访问 `install.php` 完成安装（自动建表）
-   - 管理员账号：admin / 默认密码：fanxing_123456
+   - 管理员账号：admin / 默认密码：lengyu_123456
 5. 安装完成后，**删除 install.php** 以保证安全
 6. 访问 `admin/login.php` 登录后台
 
