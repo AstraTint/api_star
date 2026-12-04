@@ -1,505 +1,639 @@
 # 繁星API 管理系统
 
-一套完整的 API 接口管理与分发系统。包含前台展示、后台管理、用户中心三大模块，支持接口权限控制、调用统计、API Key 审核、赞助体系、工单反馈等功能。
+> 轻量、高效的 API 接口管理与展示系统，支持接口统计、友链管理、赞助系统、权限控制等功能。
+
+## 文件结构
+
+```
+├── admin/                    # 后台管理目录
+│   ├── function.php          # 后台核心函数（登录验证、密码处理等）
+│   ├── index.php             # 后台首页（控制台统计面板）
+│   ├── login.php             # 后台登录页
+│   ├── password.php          # 修改密码页
+│   ├── setting.php           # 网站设置（基本信息、公告、赞助等级配置）
+│   ├── api_manage.php        # 接口管理列表
+│   ├── api_edit.php          # 接口编辑（添加/修改接口）
+│   ├── key_manage.php        # API Key 管理（审核/删除）
+│   ├── user_manage.php       # 用户管理（封禁/解封/添加赞助金额）
+│   ├── sponsor_manage.php    # 赞助展示管理
+│   ├── sponsor_edit.php      # 赞助展示编辑
+│   ├── feedback_manage.php   # 问题反馈管理
+│   ├── black.php             # IP 黑名单管理
+│   └── ...
+├── user/                     # 用户中心目录
+│   ├── header.php            # 用户中心导航（侧边栏+手机端下拉）
+│   ├── index.php             # 用户中心首页（个人信息、调用统计）
+│   ├── login.php             # 用户登录
+│   ├── register.php          # 用户注册（含验证码）
+│   ├── forgot_password.php   # 忘记密码
+│   ├── apply_key.php         # 申请 API Key
+│   ├── feedback.php          # 提交问题反馈
+│   ├── sponsor.php           # 赞助中心（VIP信息、等级、记录）
+│   └── ...
+├── action/                   # 前台操作处理
+│   ├── feedback_submit.php   # 反馈提交处理
+│   └── link_apply.php        # 友链申请处理
+├── Cache/                    # 配置缓存目录
+│   └── config.json           # 网站配置
+├── function.php              # 前台核心函数（API统计、缓存、赞助检测、IP锁等）
+├── functions.php             # 辅助函数库（验证、加密、工具等）
+├── config.php                # 数据库连接配置
+├── index.php                 # 前台首页（接口列表）
+├── detail.php                # 接口详情页（文档、调用示例、在线测试）
+├── install.php               # 系统安装脚本
+├── 403.html                  # 403 错误页
+├── 502.html                  # 502 错误页
+├── 404.html                  # 404 错误页
+├── captcha.php               # 验证码生成
+├── api_tester/               # 在线接口测试工具
+│   ├── index.php             # 测试界面
+│   └── api.php               # 请求代理（绕过跨域）
+└── README.md                 # 本文档
+```
+
+## 快速开始
+
+### 环境要求
+
+- PHP 7.3+（推荐 7.4 / 8.0）
+- MySQL 5.5+ / MariaDB
+- PHP 扩展：mysqli、json、curl、gd（验证码）
+
+### 安装步骤
+
+1. 上传代码到服务器，确保 `Cache/` 目录可写
+2. 访问 `install.php`，按提示完成安装
+   - 填写数据库连接信息（主机、库名、用户名、密码）
+   - 管理员账号：admin / 默认密码：fanxing_123456
+3. 安装完成后，**删除 install.php** 以保证安全
+4. 访问 `admin/login.php` 登录后台
+
+### 初始配置
+
+- 登录后台 → 网站设置 → 修改站点名称、描述、公告
+- **立即修改默认管理员密码**：后台 → 修改密码
+- 后台 → 接口管理 → 添加你的第一个 API 接口
+
+## 核心功能
+
+### API 接口管理
+
+- 支持添加接口名称、地址、请求方式（GET/POST/PUT/DELETE）、返回格式
+- 支持参数说明（JSON 格式）、返回码说明
+- 前台自动展示所有启用的接口，支持搜索
+- 接口详情页自动生成多语言调用示例（PHP、Python、JavaScript、cURL、Java、Go、Kotlin）
+- 在线接口测试功能
+- 调用统计自动累加，支持按天查询
+
+### 用户系统
+
+- 用户注册/登录（QQ号、昵称、密码）
+- 邮箱注册/找回密码
+- API Key 申请与管理（管理员审核机制）
+- 个人信息修改、头像设置
+- 用户封禁/解封
+
+### 赞助系统
+
+- 后台为用户添加赞助金额（自动累加）
+- 四级赞助等级：铜牌 / 银牌 / 金牌 / 钻石（后台自定义金额门槛）
+- 赞助中心页面（VIP卡片、等级徽章、赞助记录、赞助专属接口列表）
+- VIP卡片颜色随等级变化（铜橙、银灰、金渐变、钻紫）
+- 赞助用户的反馈在后台自动优先排序，显示金色皇冠标签
+- 接口支持设置"赞助专属"权限（需apikey + 最低赞助金额）
+
+### 安全防护
+
+- 管理员登录失败次数限制（10次/15分钟自动锁定IP）
+- IP 黑名单（支持设置过期时间）
+- XSS 过滤
+- 密码哈希存储
+- API Key 调用频率限制
 
 ---
 
-## 目录
+## 赞助系统 & API Key 调用说明
 
-- [功能概览](#功能概览)
-- [环境要求](#环境要求)
-- [安装部署](#安装部署)
-- [目录结构](#目录结构)
-- [接口权限体系](#接口权限体系)
-- [后台管理](#后台管理)
-- [用户中心](#用户中心)
-- [配置文件](#配置文件)
-- [安全机制](#安全机制)
-- [常见问题](#常见问题)
-- [技术栈](#技术栈)
+### 接口权限状态
 
----
+系统中每个 API 接口有 4 种状态（`status` 字段）：
 
-## 功能概览
+| 状态值 | 说明 | 调用条件 |
+|--------|------|----------|
+| 0 | 已下架 | 不可调用，前台显示为灰色 |
+| 1 | 公开接口 | 无需任何参数，所有人可直接调用 |
+| 2 | 需要 API Key | 必须在 URL 中携带有效的 `apikey` 参数 |
+| 3 | 赞助专属 | 需要 `apikey` + 用户累计赞助金额 >= 接口设置的最低赞助金额 |
 
-### 前台
+### API Key 获取流程
 
-| 功能 | 说明 |
-|---|---|
-| 接口列表 | 展示所有启用的接口，支持关键词搜索、分类筛选 |
-| 接口详情 | 参数说明、返回码说明、多语言调用示例（PHP / Python / JS / cURL / Java / Go / Kotlin） |
-| 在线测试 | 内置请求工具，支持自定义请求头、URL 参数、请求体 |
-| 调用统计 | 今日 / 本月 / 累计调用量，7 日趋势图 |
-| 友情链接 | 友链展示与申请 |
-| 赞助展示 | 赞助者列表与金额展示 |
-| 问题反馈 | 提交反馈，查看处理进度 |
-| 联系作者 | 邮箱、QQ、交流群，一键复制 |
+1. 在前台注册账号并登录（QQ号 + 昵称 + 密码）
+2. 进入 用户中心 → API 密钥 → 申请 API Key
+3. 管理员在后台（密钥管理）审核通过
+4. 获得 32 位 apikey 字符串
+5. 在接口调用时通过 URL 参数 `apikey=你的key` 传入
 
-### 后台
+### 调用方式
 
-| 模块 | 功能 |
-|---|---|
-| 控制台 | 接口数、调用量、用户数、待处理反馈等概览 |
-| 接口管理 | 增删改查，设置权限状态、参数说明、返回码 |
-| API Key | 审核申请、启用/禁用、删除审核 |
-| 用户管理 | 查看用户、封禁/解封、调整赞助金额 |
-| 赞助管理 | 赞助等级配置、赞助记录 |
-| 友链管理 | 友链审核与编辑 |
-| 反馈管理 | 反馈列表、回复处理 |
-| 工单管理 | 工单列表、消息回复 |
-| IP 黑名单 | 手动拉黑、自动拉黑记录 |
-| 调用记录 | 全站接口调用日志，支持按接口/用户/IP 筛选 |
-| 操作日志 | 管理员操作审计 |
-| 登录动态 | 前台用户登录记录（IP、设备、浏览器、成功/失败） |
-| 系统设置 | 站点信息、SEO、公告、支付二维码、SMTP、限流参数、反爬虫 |
+#### 公开接口（status=1）
 
-### 用户中心
+无需任何参数，直接请求接口地址：
 
-| 功能 | 说明 |
-|---|---|
-| 个人主页 | 账号信息、密钥统计、赞助状态、可用接口 |
-| API 密钥 | 申请、查看、复制、申请删除 |
-| 调用记录 | 个人调用历史，IP 分布统计 |
-| 修改资料 | 头像、昵称、密码 |
-| 问题反馈 | 提交反馈、查看回复 |
-| 工单 | 创建工单、消息往来 |
-| 赞助中心 | 赞助等级、金额、记录 |
+```bash
+# 无参数
+curl -X GET "https://your-domain.com/api/xxx"
 
----
+# 有参数
+curl -X GET "https://your-domain.com/api/xxx?name=value&age=18"
+```
 
-## 环境要求
+#### 需要 API Key 的接口（status=2）
 
-| 项目 | 要求 |
-|---|---|
-| PHP | 7.3 及以上（推荐 7.4 / 8.0） |
-| MySQL | 5.5 及以上 / MariaDB 10.2+ |
-| Web 服务器 | Nginx / Apache |
-| PHP 扩展 | mysqli、json、curl、gd、mbstring、openssl |
+在 URL 中添加 `apikey` 参数：
 
-### 推荐 PHP 配置
+```bash
+# 无参数 + apikey
+curl -X GET "https://your-domain.com/api/xxx?apikey=你的32位apikey"
 
-```ini
-upload_max_filesize = 10M
-post_max_size = 10M
-max_execution_time = 300
-date.timezone = Asia/Shanghai
+# 有参数 + apikey
+curl -X GET "https://your-domain.com/api/xxx?name=value&apikey=你的32位apikey"
+```
+
+#### 赞助专属接口（status=3）
+
+同样使用 `apikey` 参数，系统自动检测用户赞助金额是否达到接口要求：
+
+```bash
+curl -X GET "https://your-domain.com/api/xxx?apikey=你的32位apikey"
+```
+
+### 错误返回格式
+
+当权限校验失败时，系统返回统一的 JSON 错误信息：
+
+```json
+// 接口不存在
+{"code": -1, "msg": "接口不存在"}
+
+// 需要 apikey（status=2 接口未传 apikey）
+{"code": -2, "msg": "接口需要apikey才能调用，有需要请联系站长QQ: xxx"}
+
+// 赞助专属接口 - 未传 apikey（status=3）
+{"code": -3, "msg": "此接口为赞助专属，需要apikey才能调用"}
+
+// 赞助专属接口 - 用户不是赞助者
+{"code": -3, "msg": "此接口为赞助专属，您还不是赞助者"}
+
+// 赞助专属接口 - 赞助金额不足
+{"code": -3, "msg": "此接口最低赞助金额为 ¥50，您当前赞助金额为 ¥10"}
+```
+
+### 赞助金额检测流程
+
+```
+用户请求 → 携带 apikey → 系统接收
+    ↓
+从 api_key 表查到对应用户的 QQ 和 user_id
+    ↓
+从 user 表读取 sponsor_amount（累计赞助金额）
+    ↓
+如果 user 表金额为 0，从 sponsor 表 SUM 汇总（兼容老数据）
+    ↓
+比较 sponsor_amount >= sponsor_min_amount（接口设置的最低金额）
+    ↓
+达标 → 放行调用    未达标 → 返回错误 JSON
 ```
 
 ---
 
-## 安装部署
+## 各语言调用代码示例
 
-### 步骤
+> 以下示例假设接口地址为 `https://your-domain.com/api/demo`，apikey 为 `abcdef1234567890abcdef1234567890`
 
-1. **上传文件**
+### PHP
 
-   将全部文件上传到网站根目录，确保 `Cache/` 目录存在。
+```php
+<?php
+// ========== 公开接口 ==========
+$url = "https://your-domain.com/api/demo";
+$result = file_get_contents($url);
+$data = json_decode($result, true);
+print_r($data);
 
-2. **设置权限**
+// ========== 需要 API Key 的接口 ==========
+$apikey = "abcdef1234567890abcdef1234567890";
+$url = "https://your-domain.com/api/demo?apikey=" . $apikey;
+$result = file_get_contents($url);
+$data = json_decode($result, true);
 
-   ```bash
-   chmod -R 755 /path/to/site
-   chown -R www:www /path/to/site
-   ```
+// 带参数 + API Key
+$params = [
+    'name' => '张三',
+    'type' => 'json'
+];
+$url = "https://your-domain.com/api/demo?" . http_build_query($params) . "&apikey=" . $apikey;
+$result = file_get_contents($url);
+$data = json_decode($result, true);
 
-3. **运行安装**
+// ========== 赞助专属接口 ==========
+// 用法完全相同，系统自动检测赞助金额
+$url = "https://your-domain.com/api/demo?apikey=" . $apikey;
+$result = file_get_contents($url);
+$data = json_decode($result, true);
 
-   浏览器访问 `http://你的域名/install.php`，填写：
-   - 数据库主机、库名、用户名、密码
-   - 管理员账号（默认 `admin`）
-   - 管理员密码（默认 `fanxing_123456`）
+// ========== POST 请求 ==========
+$url = "https://your-domain.com/api/demo?apikey=" . $apikey;
+$ch = curl_init();
+curl_setopt($ch, CURLOPT_URL, $url);
+curl_setopt($ch, CURLOPT_POST, true);
+curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(['name' => '张三']));
+curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+$result = curl_exec($ch);
+curl_close($ch);
+$data = json_decode($result, true);
 
-4. **完成安装**
-
-   安装脚本会自动创建数据表并写入默认配置。
-
-5. **删除安装文件**
-
-   ```bash
-   rm install.php
-   ```
-
-6. **登录后台**
-
-   访问 `http://你的域名/admin/login.php`
-
-### 默认账号
-
+// ========== 错误处理 ==========
+if (isset($data['code']) && $data['code'] < 0) {
+    echo "调用失败：" . $data['msg'];
+} else {
+    echo "调用成功！";
+    print_r($data);
+}
 ```
-管理员账号：admin
-默认密码：fanxing_123456
+
+### Python
+
+```python
+import requests
+
+APIKEY = "abcdef1234567890abcdef1234567890"
+BASE_URL = "https://your-domain.com/api/demo"
+
+# ========== 公开接口 ==========
+response = requests.get(BASE_URL)
+print(response.json())
+
+# ========== 需要 API Key 的接口 ==========
+response = requests.get(BASE_URL, params={"apikey": APIKEY})
+print(response.json())
+
+# 带参数 + API Key
+response = requests.get(BASE_URL, params={
+    "apikey": APIKEY,
+    "name": "张三",
+    "type": "json"
+})
+print(response.json())
+
+# ========== POST 请求 + API Key ==========
+response = requests.post(BASE_URL + "?apikey=" + APIKEY, json={
+    "name": "张三",
+    "type": "json"
+})
+print(response.json())
+
+# ========== 错误处理 ==========
+data = response.json()
+if data.get("code", 0) < 0:
+    print(f"调用失败：{data['msg']}")
+else:
+    print("调用成功！")
+    print(data)
 ```
 
-> 首次登录后请立即修改密码。
+### JavaScript (Fetch)
 
-### 安装后必做
+```javascript
+const APIKEY = "abcdef1234567890abcdef1234567890";
+const BASE_URL = "https://your-domain.com/api/demo";
 
-| 项目 | 位置 | 说明 |
-|---|---|---|
-| 删除安装文件 | 根目录 | 删除 `install.php`，否则他人可重装 |
-| 修改管理员密码 | 后台 → 修改密码 | 默认密码是公开的 |
-| 配置 SMTP | 后台 → 系统设置 → 邮箱配置 | 不配则注册验证码、找回密码无法发送 |
-| 修改站点信息 | 后台 → 系统设置 | 站点名称、描述、公告、联系方式 |
-| 配置伪静态 | Web 服务器 | 见下方 Nginx 配置 |
+// ========== 公开接口 ==========
+fetch(BASE_URL)
+  .then(res => res.json())
+  .then(data => console.log(data))
+  .catch(err => console.error("请求失败：", err));
 
-### Nginx 参考配置
+// ========== 需要 API Key 的接口 ==========
+const url = new URL(BASE_URL);
+url.searchParams.append("apikey", APIKEY);
 
-```nginx
-server {
-    listen 80;
-    server_name your-domain.com;
-    root /www/wwwroot/your-site;
-    index index.php index.html;
-
-    location / {
-        try_files $uri $uri/ /index.php?$query_string;
+fetch(url)
+  .then(res => res.json())
+  .then(data => {
+    if (data.code < 0) {
+      console.error("调用失败：" + data.msg);
+    } else {
+      console.log("调用成功！", data);
     }
+  });
 
-    location ~ \.php$ {
-        fastcgi_pass unix:/tmp/php-cgi-74.sock;
-        fastcgi_index index.php;
-        include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+// ========== POST 请求 + API Key ==========
+fetch(BASE_URL + "?apikey=" + APIKEY, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "张三", type: "json" })
+})
+  .then(res => res.json())
+  .then(data => console.log(data));
+```
+
+### cURL
+
+```bash
+# ========== 公开接口 ==========
+curl -X GET "https://your-domain.com/api/demo"
+
+# ========== 需要 API Key ==========
+curl -X GET "https://your-domain.com/api/demo?apikey=abcdef1234567890abcdef1234567890"
+
+# ========== 带参数 + API Key ==========
+curl -X GET "https://your-domain.com/api/demo?name=张三&type=json&apikey=abcdef1234567890abcdef1234567890"
+
+# ========== POST 请求 + API Key ==========
+curl -X POST "https://your-domain.com/api/demo?apikey=abcdef1234567890abcdef1234567890" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "张三", "type": "json"}'
+```
+
+### Java
+
+```java
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
+public class ApiDemo {
+    public static void main(String[] args) throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        String apikey = "abcdef1234567890abcdef1234567890";
+        String baseUrl = "https://your-domain.com/api/demo";
+
+        // 公开接口
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(baseUrl))
+                .GET()
+                .build();
+
+        // 需要 API Key
+        HttpRequest requestWithKey = HttpRequest.newBuilder()
+                .uri(URI.create(baseUrl + "?apikey=" + apikey))
+                .GET()
+                .build();
+
+        HttpResponse<String> response = client.send(requestWithKey, HttpResponse.BodyHandlers.ofString());
+        System.out.println(response.body());
     }
+}
+```
 
-    # 禁止访问敏感目录
-    location ~ ^/(Cache|cache|inc|action)/ {
-        deny all;
+### Go
+
+```go
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "io"
+    "net/http"
+)
+
+const APIKEY = "abcdef1234567890abcdef1234567890"
+const BASE_URL = "https://your-domain.com/api/demo"
+
+func main() {
+    // 公开接口
+    resp, _ := http.Get(BASE_URL)
+    defer resp.Body.Close()
+    body, _ := io.ReadAll(resp.Body)
+    fmt.Println(string(body))
+
+    // 需要 API Key
+    resp2, _ := http.Get(BASE_URL + "?apikey=" + APIKEY)
+    defer resp2.Body.Close()
+    body2, _ := io.ReadAll(resp2.Body)
+
+    var data map[string]interface{}
+    json.Unmarshal(body2, &data)
+    if code, ok := data["code"].(float64); ok && code < 0 {
+        fmt.Printf("调用失败：%s\n", data["msg"])
+    } else {
+        fmt.Println("调用成功！", string(body2))
     }
+}
+```
 
-    # 禁止访问配置和日志
-    location ~ \.(json|log|md|sql)$ {
-        deny all;
+### Kotlin
+
+```kotlin
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+fun main() {
+    val client = OkHttpClient()
+    val apikey = "abcdef1234567890abcdef1234567890"
+    val baseUrl = "https://your-domain.com/api/demo"
+
+    // 公开接口
+    val request = Request.Builder()
+        .url(baseUrl)
+        .get()
+        .build()
+
+    // 需要 API Key
+    val requestWithKey = Request.Builder()
+        .url("$baseUrl?apikey=$apikey")
+        .get()
+        .build()
+
+    client.newCall(requestWithKey).execute().use { response ->
+        println(response.body?.string())
     }
-
-    error_page 403 /403.html;
-    error_page 404 /404.html;
-    error_page 502 /502.html;
 }
 ```
 
 ---
 
-## 目录结构
+## 后台管理说明
 
-```
-├── admin/                        后台管理
-│   ├── header.php                导航框架（侧边栏 + 顶栏 + 用户菜单）
-│   ├── footer.php                页脚
-│   ├── function.php              后台核心函数（登录校验、权限、分页）
-│   ├── index.php                 控制台
-│   ├── login.php                 登录
-│   ├── logout.php                退出
-│   ├── password.php              修改密码
-│   ├── setting.php               系统设置
-│   ├── api_manage.php            接口列表
-│   ├── api_edit.php              接口编辑
-│   ├── api_call_log.php          接口调用记录
-│   ├── key_manage.php            API Key 审核
-│   ├── user_manage.php           用户管理
-│   ├── user_api_log.php          指定用户的调用记录
-│   ├── sponsor_manage.php        赞助管理
-│   ├── sponsor_edit.php          赞助编辑
-│   ├── link_manage.php           友链管理
-│   ├── link_edit.php             友链编辑
-│   ├── feedback_manage.php       反馈管理
-│   ├── ticket_manage.php         工单管理
-│   ├── black.php                 IP 黑名单
-│   ├── black_edit.php            黑名单编辑
-│   ├── logs.php                  操作日志
-│   ├── login_activity.php        登录动态
-│   └── api/                      AJAX 接口
-│       ├── api_action.php        接口操作
-│       ├── key_action.php        密钥操作
-│       ├── link_action.php       友链操作
-│       ├── feedback_action.php   反馈操作
-│       └── check_file.php        文件检查
-│
-├── user/                         用户中心
-│   ├── header.php                导航框架（PC 侧边栏 + 移动端侧边栏）
-│   ├── footer.php                页脚
-│   ├── index.php                 个人主页
-│   ├── login.php                 登录
-│   ├── register.php              注册（邮箱验证码）
-│   ├── forgot_password.php       找回密码
-│   ├── logout.php                退出
-│   ├── profile.php               修改资料 / 密码
-│   ├── apply_key.php             申请 API Key
-│   ├── api_log.php               调用记录
-│   ├── feedback.php              问题反馈
-│   ├── ticket.php                工单
-│   └── sponsor.php               赞助中心
-│
-├── api_tester/                   在线接口测试
-│   ├── index.php                 测试界面
-│   └── api.php                   请求代理（服务端转发，绕过 CORS）
-│
-├── action/                       前台表单处理
-│   ├── feedback_submit.php       反馈提交
-│   └── link_apply.php            友链申请
-│
-├── inc/                          辅助模块
-│   ├── rate_limit.php            接口限流
-│   └── oplog.php                 操作日志记录
-│
-├── Cache/                        缓存目录（需可写）
-│   └── config.example.json       配置示例
-│
-├── document/                     文档
-│
-├── function.php                  前台核心函数
-├── functions.php                 通用工具函数
-├── config.php                    配置读写
-├── index.php                     前台首页
-├── detail.php                    接口详情
-├── contact.php                   联系作者
-├── feedback.php                  反馈提交页
-├── captcha.php                   验证码生成
-├── install.php                   安装脚本
-├── 403.html / 404.html / 502.html  错误页
-└── README.md
-```
+### 接口权限设置
+
+1. 后台 → 接口管理 → 编辑接口
+2. 设置 **状态**（公开 / 需要API Key / 赞助专属 / 已下架）
+3. 赞助专属接口需设置 **最低赞助金额**（0 表示任意赞助金额均可调用）
+
+### 赞助等级配置
+
+后台 → 网站设置 → 赞助等级设置：
+
+| 等级 | 默认金额门槛 | 说明 |
+|------|-------------|------|
+| 铜牌赞助 | ¥0.01 | 最低等级 |
+| 银牌赞助 | ¥10 | 中级 |
+| 金牌赞助 | ¥50 | 高级 |
+| 钻石赞助 | ¥100 | 最高级 |
+
+金额门槛可在后台自定义修改。关闭"赞助等级开关"后，等级徽章和相关说明会隐藏，但不影响接口权限判断。
+
+### 用户管理
+
+- **添加赞助金额**：后台 → 用户管理 → 找到用户 → 输入金额 → 确认（自动累加到现有金额）
+- **API Key 审核**：后台 → 密钥管理 → 查看待审核 → 通过/拒绝
+- **封禁用户**：后台 → 用户管理 → 封禁（同时禁用其所有 API Key）
+
+### 反馈管理
+
+- 所有用户反馈按状态排序：待处理 → 已完成 → 已关闭/已撤回
+- 赞助用户的反馈**自动排在最前面**，并显示金色皇冠标签
+- 管理员回复后状态自动变为"已完成"
 
 ---
 
-## 接口权限体系
+## 安全建议
 
-### 三种状态
-
-| status | 含义 | 调用方式 |
-|---|---|---|
-| 1 | 公开接口 | 直接调用 |
-| 2 | 需要 API Key | URL 加 `?apikey=xxx` |
-| 3 | 赞助专属 | 需赞助且金额达标 |
-
-### 调用示例
-
-```bash
-# 公开接口
-curl "https://your-domain.com/API/xxx/"
-
-# 带参数
-curl "https://your-domain.com/API/xxx/?folder=xxx"
-
-# 需要 API Key
-curl "https://your-domain.com/API/xxx/?apikey=YOUR_KEY"
-
-# POST + API Key
-curl -X POST "https://your-domain.com/API/xxx/?apikey=YOUR_KEY" \
-     -d "key=value"
-```
-
-### 错误返回
-
-```json
-{"code": -1, "msg": "接口不存在"}
-{"code": -2, "msg": "接口需要apikey才能调用"}
-{"code": -3, "msg": "接口为赞助专属"}
-```
-
-### API Key 获取流程
-
-1. 注册账号并登录
-2. 用户中心 → API 密钥 → 申请
-3. 填写申请理由，提交
-4. 管理员审核通过
-5. 在调用时带上 `apikey` 参数
-
----
-
-## 后台管理
-
-### 登录保护
-
-- 登录失败 5 次锁定 IP 15 分钟
-- 登录记录写入操作日志
-- Session 校验 + 登录态检查
-
-### 接口管理
-
-支持字段：
-
-| 字段 | 说明 |
-|---|---|
-| 名称 | 接口显示名称 |
-| 地址 | 实际接口 URL |
-| 请求方式 | GET / POST / PUT / DELETE |
-| 返回类型 | Content-Type |
-| 参数说明 | JSON 格式，前台渲染成表格 |
-| 返回码说明 | JSON 格式 |
-| 权限状态 | 1 公开 / 2 需 Key / 3 赞助专属 |
-| 简介 | 接口描述 |
-
-### 系统设置
-
-分七个区块：
-
-1. **基本信息** — 站点名称、描述、关键词、ICP、版权
-2. **联系方式** — QQ、群号、邮箱、在线时间
-3. **公告** — 首页公告
-4. **支付二维码** — 微信、QQ、支付宝
-5. **API 设置** — 是否强制 Key、免费次数、限流参数
-6. **SEO** — robots、OG 标签、自定义 head
-7. **反爬虫** — 开关、频率、日限额、白名单
-
----
-
-## 用户中心
-
-### 注册流程
-
-1. 填写邮箱 → 发送验证码
-2. 填写验证码、QQ、密码
-3. 注册成功，自动登录
-
-### 找回密码
-
-1. 填写注册邮箱 → 发送验证码
-2. 验证码校验通过
-3. 设置新密码
-
-### 界面
-
-- **PC 端**：左侧固定侧边栏 + 顶栏用户菜单
-- **移动端**：汉堡菜单 + 抽屉式侧边栏
-
----
-
-## 配置文件
-
-### `config.php`
-
-配置读写封装：
-
-```php
-getConfig()                          // 读取全部配置
-saveConfig(['site_name' => 'xxx'])   // 保存指定项
-getConfigItem('site_name', '默认值')  // 读取单项
-```
-
-### `function.php`
-
-前台核心函数，开头是数据库配置：
-
-```php
-define('DB_HOST', '127.0.0.1');   // 数据库主机
-define('DB_NAME', 'api_site');    // 数据库名
-define('DB_USER', 'api_site');    // 数据库用户名
-define('DB_PASS', '');            // 数据库密码 ← 安装时填写
-define('DB_CHARSET', 'utf8mb4');  // 字符集
-```
-
-> 安装脚本会自动写入这些值，也可手动修改。
-
-### 邮箱配置
-
-后台 → 系统设置 → 邮箱配置，需要填写：
-
-| 项目 | 说明 |
-|---|---|
-| SMTP 服务器 | 如 `smtp.qq.com` |
-| 端口 | SSL 用 465 |
-| 发件邮箱 | 你的邮箱地址 |
-| SMTP 授权码 | 不是登录密码 |
-| 发件人名称 | 显示在邮件里 |
-
-> QQ 邮箱需在「设置 → 账户」开启 SMTP 服务并获取授权码。
-
----
-
-## 安全机制
-
-### 登录保护
-
-| 机制 | 说明 |
-|---|---|
-| IP 锁定 | 连续失败 5 次，锁定 15 分钟 |
-| IP 黑名单 | 手动拉黑 + 自动拉黑 |
-| Session 校验 | 登录态检查 |
-| 验证码 | 图形验证码（gd 生成） |
-
-### 输入过滤
-
-- 所有输出使用 `htmlspecialchars()` 转义
-- SQL 全部使用预处理语句（`mysqli_prepare`）
-- URL 参数白名单校验
-
-### 配置保存保护
-
-后台系统设置的表单处理做了字段级保护：只更新本次请求真的提交了的字段。这样即使只提交部分字段（如只改站点名），也不会把 SMTP 密码等其他配置清空。
-
-### 部署建议
-
-- 删除 `install.php`
-- `Cache/`、`inc/`、`action/` 目录在 nginx 中禁止直接访问
-- 禁止访问 `.json`、`.log`、`.md`、`.sql` 文件
-- 生产环境关闭 `display_errors`
-- 定期备份数据库
-
----
+1. 安装完成后，**务必删除 install.php**
+2. **立即修改默认管理员密码**，使用强密码
+3. 定期清理 `ip_lock` 与 `ip_blacklist` 表，避免误锁
+4. 建议开启 **HTTPS**，保护登录与数据传输安全
+5. 限制后台目录访问权限，仅允许可信 IP 访问
+6. 不要将 apikey 泄露给他人，如泄露请及时在用户中心删除重新申请
 
 ## 常见问题
 
-### 登录后无限重定向
+### 1. 登录后无限重定向（302 循环）
 
-- 检查 `admin/login.php` 中表名是否为 `admin`
-- 确保 `session_start()` 在页面最顶部且未重复调用
-- 清空浏览器 Cookie 后重试
+- 检查 admin/login.php 中 SQL 表名是否为 `admin`（而非 admin_user）
+- 确保 `session_start()` 在页面最顶部，且未被重复调用
+- 清空浏览器缓存与 Cookie，重新登录
 
-### 页面空白 / 500
+### 2. 页面空白 / 500 错误
 
-- 检查 `function.php` 与 `functions.php` 路径
-- 临时开启错误显示：`ini_set('display_errors', 1); error_reporting(E_ALL);`
-- 确认数据库连接正常、表结构完整
+- 检查 function.php 与 functions.php 加载路径是否正确
+- 开启 PHP 错误显示：`error_reporting(E_ALL); ini_set('display_errors', 1);`
+- 确认数据库连接信息正确，且表结构完整
 
-### IP 被锁定
+### 3. IP 被锁定
 
-```sql
-DELETE FROM ip_lock WHERE ip = '你的IP';
-DELETE FROM ip_blacklist WHERE ip = '你的IP';
-```
+- 登录数据库执行：`DELETE FROM ip_lock WHERE ip = '你的IP'`
+- 或执行：`DELETE FROM ip_blacklist WHERE ip = '你的IP'` 解除黑名单
 
-### 验证码不显示
+### 4. API 调用返回 code: -2
 
-- 确认 PHP 已启用 `gd` 扩展
-- 检查 `captcha.php` 是否可访问
-
-### 收不到验证码邮件
-
-- 后台 → 系统设置 → 邮箱配置，确认 SMTP 信息完整
-- QQ 邮箱需使用**授权码**而非登录密码
-- 检查服务器是否开放 465 端口
-
-### 配置保存后不生效
-
-- 检查 `config.php` 的 `getConfig()` 是否正常返回
-- 清除浏览器缓存
-
-### 接口调用返回 code: -2
-
-- 接口需要 apikey，确认已获取有效 apikey 并正确传入
+- 接口需要 apikey，请确认已获取有效 apikey 并正确传入
 - 检查 apikey 是否已被管理员禁用
 
-### 接口调用返回 code: -3
+### 5. API 调用返回 code: -3
 
-- 接口为赞助专属，确认已赞助且金额达标
+- 接口为赞助专属，请确认已赞助且金额达标
+- 检查赞助金额是否已累加到 user 表
 
----
+## 界面设计
+
+### 清晰玻璃（Clear Glass）
+
+全站侧边栏统一采用「清晰玻璃」风格：不做背景模糊，背景内容清晰可见，玻璃感由以下光学层叠加而成。
+
+```css
+.sidebar {
+    background: rgba(255, 255, 255, 0.38);   /* 极淡底色 */
+    border-right: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow:
+        inset -2px 0 0 -0.5px rgba(255,255,255,0.92),   /* 右侧透镜亮边 */
+        inset 0 3px 0 -1px rgba(255,255,255,0.95),      /* 顶部镜面高光 */
+        inset 0 -28px 40px -30px rgba(255,255,255,0.70),/* 底部内部辉光 */
+        0 10px 40px -18px rgba(15,23,42,0.22);          /* 浮起投影 */
+}
+```
+
+三层结构：
+
+| 层 | 实现 |
+|---|---|
+| 折射层 `::before` | 左上大光斑 + 右上次级光斑 + 青蓝紫散色 |
+| 镜面层 `::after` | 顶部强高光 + 左上斜向反光 + 右侧透镜亮边 |
+| 噪点层 | SVG `feTurbulence` 材质纹理 |
+
+**关键点**：`backdrop-filter` 的作用是模糊「背后已有的内容」。如果背景是纯色，模糊后还是纯色，玻璃完全看不出来。因此 `body` 必须铺彩色光斑：
+
+```css
+body {
+    background-image:
+        radial-gradient(circle at 8% 6%,   rgba(99,102,241,0.20) 0, transparent 46%),
+        radial-gradient(circle at 92% 2%,  rgba(56,189,248,0.17) 0, transparent 42%),
+        radial-gradient(circle at 96% 46%, rgba(168,85,247,0.14) 0, transparent 48%),
+        radial-gradient(circle at 4% 78%,  rgba(34,211,238,0.13) 0, transparent 44%),
+        radial-gradient(circle at 78% 96%, rgba(244,114,182,0.11) 0, transparent 42%);
+    background-attachment: fixed;
+}
+```
+
+### 设计令牌
+
+PC 端与移动端共用一套变量，定义在 `if/else` 分支之外：
+
+```css
+:root {
+    --radius-sm: 8px;  --radius: 12px;  --radius-lg: 16px;
+    --elev-1: 0 1px 2px rgba(15,23,42,0.04), 0 1px 3px rgba(15,23,42,0.03);
+    --elev-2: 0 2px 4px rgba(15,23,42,0.04), 0 4px 12px rgba(15,23,42,0.05);
+    --elev-3: 0 4px 8px rgba(15,23,42,0.05), 0 12px 32px rgba(15,23,42,0.08);
+    --line: rgba(226,232,240,0.9);
+    --line-strong: rgba(203,213,225,0.9);
+}
+```
+
+### 深色模式处理
+
+系统固定为日间模式。**必须在 `<head>` 最前面声明**，否则手机深色模式下浏览器会先按深色渲染首帧，再切回浅色，造成闪烁：
+
+```html
+<html lang="zh-CN" style="color-scheme: light;">
+<head>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f8fafc">
+```
+
+同时 `:root` 里也要写 `color-scheme: light;`，并强制表单控件使用浅色：
+
+```css
+input, select, textarea, button { color-scheme: light; }
+```
+
+### 侧边栏动画
+
+```css
+#sidebar {
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow-y: auto;
+    min-height: 0;          /* 关键：允许 flex 子项收缩，否则不滚动 */
+}
+#sidebar nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+```
+
+**避免闪烁的要点**：
+
+- 不要在动画期间关闭 `backdrop-filter`，否则侧边栏会从磨砂玻璃瞬间变成全透明
+- 不要写 `transform: translateZ(0)` 或 `backface-visibility: hidden`，它们强制创建合成层，而 `backdrop-filter` 在合成层切换瞬间会重新采样背景
+- 需要 GPU 加速时，由 JS 在动画期间临时加 `will-change`，结束后移除
 
 ## 技术栈
 
-| 层 | 技术 |
-|---|---|
-| 前端 | 原生 HTML / CSS / JavaScript |
-| UI 框架 | Tailwind CSS（CDN） |
-| 图标 | Font Awesome 6.4 |
-| 后端 | PHP 7.3+ |
-| 数据库 | MySQL / MariaDB |
-| 图表 | Canvas 原生绘制 |
-| 邮件 | SMTP（原生 socket 实现） |
-
----
+- 前端：原生 HTML/CSS/JS + Tailwind CSS
+- 后端：PHP 7.3+ + MySQL
+- 依赖：CURL、JSON、mysqli、gd 扩展
 
 ## 许可证
 
 本项目仅供学习与内部使用，未经许可不得用于商业用途。
+
+---
+
+> 有问题反馈给站长

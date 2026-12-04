@@ -167,7 +167,7 @@ $user_avatar_url = $_SESSION['user_avatar'] ?? '';
 ?>
 <style>
 /* 工单页面样式 */
-.ticket-container { display: flex; height: calc(100vh - 120px); min-height: 500px; border-radius: 16px; overflow: hidden; background: var(--bg-card); border: 1px solid var(--glass-border); box-shadow: var(--shadow-lg); }
+.ticket-container { display: flex; height: calc(100vh - 120px); min-height: 500px; border-radius: 12px; overflow: hidden; background: #ffffff; border: 1px solid var(--line); box-shadow: var(--elev-1); }
 .ticket-sidebar { width: 300px; border-right: 1px solid var(--border-color); display: flex; flex-direction: column; background: var(--bg-primary); flex-shrink: 0; }
 .ticket-chat { flex: 1; display: flex; flex-direction: column; background: var(--bg-primary); }
 .ticket-list { flex: 1; overflow-y: auto; }
@@ -196,7 +196,7 @@ $user_avatar_url = $_SESSION['user_avatar'] ?? '';
 .empty-state i { font-size: 48px; opacity: 0.3; margin-bottom: 16px; }
 /* 创建工单弹窗 */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; }
-.modal-box { background: var(--bg-primary); border-radius: 16px; padding: 24px; width: 100%; max-width: 450px; border: 1px solid var(--border-color); box-shadow: var(--shadow-lg); }
+.modal-box { background: var(--bg-primary); border-radius: 16px; padding: 24px; width: 100%; max-width: 450px; border: 1px solid var(--border-color); box-shadow: var(--elev-1); }
 .modal-box h3 { font-size: 18px; font-weight: 600; margin-bottom: 16px; color: var(--text-primary); }
 .modal-box input, .modal-box textarea { width: 100%; padding: 10px 14px; border: 1px solid var(--input-border); border-radius: 10px; background: var(--input-bg); color: var(--text-primary); font-size: 14px; outline: none; margin-bottom: 12px; font-family: inherit; }
 .modal-box input:focus, .modal-box textarea:focus { border-color: var(--input-focus-border); }

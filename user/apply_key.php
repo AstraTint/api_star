@@ -181,7 +181,7 @@ if (!$is_mobile):
         </div>
     </div>
 
-    <div class="col-span-3">
+    <div class="lg:col-span-1">
         <div class="pc-card">
             <div class="pc-card-header">
                 <div class="card-icon" style="background:rgba(16,185,129,0.1);color:#10b981;"><i class="fas fa-key"></i></div>
@@ -237,6 +237,7 @@ if (!$is_mobile):
 
 <?php else: ?>
 <!-- ==================== 手机端 ==================== -->
+<main class="mobile-main"><div class="mobile-container">
 <div class="mb-5">
     <h1 class="text-xl font-bold text-gray-800">API密钥管理</h1>
     <p class="text-gray-500 text-sm mt-1">申请和管理您的API访问密钥</p>
@@ -274,6 +275,7 @@ if (!$is_mobile):
     <i class="fas fa-<?php echo $msg_type === 'success' ? 'check-circle' : 'exclamation-circle'; ?> mr-2"></i>
     <?php echo $msg; ?>
 </div>
+</div></main>
 <?php endif; ?>
 
 <!-- 申请表单 -->

@@ -419,7 +419,8 @@ if (!$is_sponsor):
             <p style="font-size:12px;color:#94a3b8;margin-top:4px;">管理员尚未添加赞助专属接口</p>
         </div>
         <?php else: ?>
-        <div class="grid grid-cols-2 gap-4">
+        <main class="mobile-main"><div class="mobile-container">
+<div class="grid grid-cols-2 gap-4">
             <?php foreach ($sponsor_apis as $api): ?>
             <?php
             $min_amount = floatval($api['sponsor_min_amount'] ?? 0);
@@ -455,7 +456,8 @@ if (!$is_sponsor):
                         <span class="pc-tag pc-tag-red" style="font-size:11px;"><i class="fas fa-lock mr-1"></i>金额不足</span>
                     <?php else: ?>
                         <span class="pc-tag pc-tag-green" style="font-size:11px;"><i class="fas fa-unlock mr-1"></i>已解锁</span>
-                    <?php endif; ?>
+                    </div></main>
+<?php endif; ?>
                 </div>
                 <div style="font-size:13px;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">
                     <?php echo htmlspecialchars($api['description'] ?? '暂无描述'); ?>

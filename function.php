@@ -6,26 +6,31 @@ ini_set('display_startup_errors', 0);
 @ini_set('log_errors', 0);
 
 require_once "functions.php";
-require_once "config.php";
+// 注意：config.php 必须在数据库连接之后加载（它依赖 $conn 读取配置）
 
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Cookie");
 
 // 数据库配置
-define('DB_HOST', '127.0.0.1');      // 数据库主机
-define('DB_NAME', '');       // 数据库名
-define('DB_USER', '');       // 数据库用户名
-define('DB_PASS', '');               // 数据库密码 ← 安装时填写
-define('DB_CHARSET', 'utf8mb4');     // 字符集
+define('DB_HOST', '127.0.0.1');
+define('DB_NAME', 'api_site');
+define('DB_USER', 'api_site');
+define('DB_PASS', '');  // 安装时填写
+define('DB_CHARSET', 'utf8mb4');
 
 $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 if (!$conn) {
     error_log('数据库连接失败: ' . mysqli_connect_error());
     define('DB_CONNECT_ERROR', true);
+    // 连接失败时也加载配置（会使用默认值）
+    require_once __DIR__ . '/config.php';
 } else {
     mysqli_set_charset($conn, DB_CHARSET);
     define('DB_CONNECT_ERROR', false);
+
+    // 数据库已连接，现在加载配置
+    require_once __DIR__ . '/config.php';
     
     $create_log_table_sql = "CREATE TABLE IF NOT EXISTS `admin_logs` (
         `id` int(11) NOT NULL AUTO_INCREMENT,

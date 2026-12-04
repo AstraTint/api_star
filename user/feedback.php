@@ -78,7 +78,7 @@ if (!$is_mobile):
     </div>
 
     <!-- 右侧：反馈列表 -->
-    <div class="col-span-3">
+    <div class="lg:col-span-1">
         <div class="pc-card">
             <div class="pc-card-header">
                 <div class="card-icon" style="background:rgba(16,185,129,0.1);color:#10b981;"><i class="fas fa-list"></i></div>
@@ -167,6 +167,7 @@ if (!$is_mobile):
 <?php else: ?>
 <!-- ==================== 手机端：问题反馈 ==================== -->
 <!-- 反馈表单 -->
+<main class="mobile-main"><div class="mobile-container">
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 mb-4 overflow-hidden">
     <div class="px-4 py-3 bg-gray-50 border-b border-gray-100">
         <h2 class="font-semibold text-gray-800 text-sm">提交反馈</h2>
@@ -215,7 +216,8 @@ if (!$is_mobile):
                                     class="text-xs text-red-500 hover:text-red-600 px-2 py-1 rounded-lg hover:bg-red-50 transition-colors">
                                     <i class="fas fa-undo mr-1"></i>撤回
                                 </button>
-                            <?php endif; ?>
+                            </div></main>
+<?php endif; ?>
                         </div>
                     </div>
                     <!-- 原始反馈 -->

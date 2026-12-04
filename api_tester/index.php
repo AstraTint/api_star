@@ -17,6 +17,25 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script>
+    function toggleSidebar() {
+        var sb = document.getElementById('sidebar');
+        var ov = document.getElementById('overlay');
+        if (!sb) return;
+        var open = sb.classList.toggle('open');
+        if (ov) ov.classList.toggle('active', open);
+        document.body.style.overflow = open ? 'hidden' : '';
+    }
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            var sb = document.getElementById('sidebar');
+            var ov = document.getElementById('overlay');
+            if (sb) sb.classList.remove('open');
+            if (ov) ov.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+    });
+</script>
+<script>
         tailwind.config = {
             theme: {
                 extend: {
@@ -82,28 +101,224 @@
 
         @keyframes spin-slow { to { transform: rotate(360deg); } }
         .loading-spin { animation: spin-slow 1s linear infinite; }
+    
+        /* ============================================================
+           侧边栏：清晰玻璃（与前台首页一致）
+           ============================================================ */
+        #sidebar {
+            position: fixed; top: 0; left: 0; height: 100vh; width: 288px;
+            z-index: 50;
+            isolation: isolate;
+            background: rgba(255, 255, 255, 0.38);
+            border-right: 1px solid rgba(255, 255, 255, 0.55);
+            box-shadow:
+                inset -2px 0 0 -0.5px rgba(255, 255, 255, 0.92),
+                inset -10px 0 18px -12px rgba(255, 255, 255, 0.75),
+                inset 0 3px 0 -1px rgba(255, 255, 255, 0.95),
+                inset 0 12px 20px -14px rgba(255, 255, 255, 0.65),
+                inset 2px 0 0 -1px rgba(255, 255, 255, 0.45),
+                inset 0 -28px 40px -30px rgba(255, 255, 255, 0.70),
+                1px 0 0 0 rgba(148, 163, 184, 0.20),
+                0 10px 40px -18px rgba(15, 23, 42, 0.22);
+            display: flex; flex-direction: column;
+            overflow-y: auto;
+            transform: translateX(-100%);
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #sidebar.open { transform: translateX(0); }
+
+        #sidebar::before {
+            content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+            background:
+                radial-gradient(ellipse 90% 42% at 18% 8%,
+                    rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.28) 28%,
+                    rgba(255,255,255,0.08) 52%, rgba(255,255,255,0) 72%),
+                radial-gradient(ellipse 60% 28% at 92% 0%,
+                    rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.10) 40%,
+                    rgba(255,255,255,0) 70%),
+                radial-gradient(ellipse 110% 45% at 100% 100%,
+                    rgba(96,165,250,0.14) 0%, rgba(139,92,246,0.07) 40%,
+                    rgba(255,255,255,0) 74%),
+                linear-gradient(180deg,
+                    rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.02) 26%,
+                    rgba(255,255,255,0.00) 68%, rgba(255,255,255,0.10) 100%);
+        }
+        #sidebar::after {
+            content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+            background:
+                linear-gradient(180deg,
+                    rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.35) 1.5%,
+                    rgba(255,255,255,0.08) 3%, rgba(255,255,255,0) 5%),
+                linear-gradient(135deg,
+                    rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.08) 12%,
+                    rgba(255,255,255,0) 28%),
+                linear-gradient(90deg,
+                    rgba(255,255,255,0) calc(100% - 3px),
+                    rgba(255,255,255,0.70) calc(100% - 2px),
+                    rgba(255,255,255,0.35) calc(100% - 1px),
+                    rgba(255,255,255,0.12) 100%);
+        }
+        .sidebar-grain {
+            position: absolute; inset: 0; z-index: 0; pointer-events: none;
+            opacity: 0.35; mix-blend-mode: overlay;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+        }
+
+        /* 侧边栏内容 */
+        #sidebar .site-identity { position: relative; z-index: 2; }
+        #sidebar .site-name {
+            font-size: 16px; font-weight: 600; color: #0f172a;
+            letter-spacing: -0.01em;
+        }
+        #sidebar .site-desc {
+            font-size: 12px; color: #64748b;
+        }
+        #sidebar .glass-divider {
+            height: 1px; margin: 12px 16px;
+            background: linear-gradient(90deg,
+                rgba(255,255,255,0) 0%, rgba(255,255,255,0.75) 20%,
+                rgba(255,255,255,0.75) 80%, rgba(255,255,255,0) 100%);
+            box-shadow: 0 1px 0 0 rgba(148,163,184,0.12);
+            position: relative; z-index: 2;
+        }
+        #sidebar .nav-group-title {
+            font-size: 11px; font-weight: 600; color: #94a3b8;
+            text-transform: uppercase; letter-spacing: 0.08em;
+            padding: 0 12px; margin-bottom: 8px;
+            position: relative; z-index: 2;
+        }
+        #sidebar .nav-item {
+            display: flex; align-items: center;
+            padding: 10px 14px; border-radius: 8px;
+            color: #64748b; font-size: 14px; font-weight: 500;
+            text-decoration: none;
+            transition: background 0.22s cubic-bezier(0.22,1,0.36,1),
+                        color 0.22s cubic-bezier(0.22,1,0.36,1);
+            position: relative; z-index: 2;
+        }
+        #sidebar .nav-item:hover {
+            background: rgba(255,255,255,0.55);
+            color: #0f172a;
+        }
+        #sidebar .nav-item.active {
+            background: rgba(99,102,241,0.10);
+            color: #6366f1;
+            font-weight: 600;
+        }
+        #sidebar .nav-item.active::before {
+            content: '';
+            position: absolute; left: 0; top: 50%;
+            transform: translateY(-50%);
+            width: 3px; height: 18px;
+            border-radius: 0 3px 3px 0;
+            background: #6366f1;
+        }
+        #sidebar .nav-icon { width: 18px; text-align: center; font-size: 14px; }
+        #sidebar .nav-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: #6366f1; margin-left: auto;
+        }
+        #sidebar .sidebar-footer {
+            position: relative; z-index: 2;
+            border-top: 1px solid rgba(255,255,255,0.35);
+            box-shadow: 0 -1px 0 0 rgba(148,163,184,0.10);
+        }
+        #sidebar .sidebar-footer p { color: #94a3b8; font-size: 12px; }
+
+        /* 遮罩 */
+        #overlay {
+            position: fixed; inset: 0; z-index: 40;
+            background: rgba(15,23,42,0.32);
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.28s cubic-bezier(0.22,1,0.36,1);
+        }
+        #overlay.active { opacity: 1; pointer-events: auto; }
+
     </style>
 </head>
-<body class="min-h-screen text-gray-700 font-sans bg-gray-50">
+<body class="min-h-screen text-gray-700 font-sans" style="background-color: #f8fafc; background-image:
+        radial-gradient(circle at 8% 6%,   rgba(99,102,241,0.20) 0, rgba(99,102,241,0.06) 22%, transparent 46%),
+        radial-gradient(circle at 92% 2%,  rgba(56,189,248,0.17) 0, rgba(56,189,248,0.05) 20%, transparent 42%),
+        radial-gradient(circle at 96% 46%, rgba(168,85,247,0.14) 0, rgba(168,85,247,0.04) 24%, transparent 48%),
+        radial-gradient(circle at 4% 78%,  rgba(34,211,238,0.13) 0, rgba(34,211,238,0.04) 22%, transparent 44%),
+        radial-gradient(circle at 78% 96%, rgba(244,114,182,0.11) 0, rgba(244,114,182,0.03) 20%, transparent 42%);
+        background-attachment: fixed; background-repeat: no-repeat;">
+    <!-- 侧边栏遮罩 -->
+    <div id="overlay" onclick="toggleSidebar()"></div>
+
+    <!-- 侧边栏：清晰玻璃 -->
+    <aside id="sidebar">
+        <div class="sidebar-grain"></div>
+        <div style="height:48px;"></div>
+
+        <div class="site-identity px-5 pb-4">
+            <p class="site-name">繁星API</p>
+            <p class="site-desc mt-0.5">API 接口管理平台</p>
+        </div>
+
+        <div class="glass-divider"></div>
+
+        <nav class="flex-1 px-3 pt-2 pb-4">
+            <p class="nav-group-title">导航菜单</p>
+            <ul class="space-y-0.5">
+                <li><a href="../index.php" class="nav-item">
+                    <i class="fas fa-home nav-icon mr-3"></i><span>首页</span>
+                </a></li>
+                <li><a href="../stats.php" class="nav-item">
+                    <i class="fas fa-chart-bar nav-icon mr-3"></i><span>调用统计</span>
+                </a></li>
+                <li><a href="../links.php" class="nav-item">
+                    <i class="fas fa-link nav-icon mr-3"></i><span>友情链接</span>
+                </a></li>
+                <li><a href="../contact.php" class="nav-item">
+                    <i class="fas fa-envelope nav-icon mr-3"></i><span>联系作者</span>
+                </a></li>
+                <li><a href="../sponsor.php" class="nav-item">
+                    <i class="fas fa-heart nav-icon mr-3"></i><span>赞助作者</span>
+                </a></li>
+                <li><a href="../feedback.php" class="nav-item">
+                    <i class="fas fa-comment-dots nav-icon mr-3"></i><span>问题反馈</span>
+                </a></li>
+            </ul>
+
+            <div class="glass-divider"></div>
+
+            <p class="nav-group-title">工具</p>
+            <ul class="space-y-0.5">
+                <li><a href="index.php" class="nav-item active">
+                    <i class="fas fa-paper-plane nav-icon mr-3"></i><span>接口测试</span>
+                    <span class="nav-dot"></span>
+                </a></li>
+                <li><a href="../user/" class="nav-item">
+                    <i class="fas fa-user nav-icon mr-3"></i><span>用户中心</span>
+                </a></li>
+            </ul>
+        </nav>
+
+        <div class="sidebar-footer px-6 py-3">
+            <p class="text-center">点击空白处关闭</p>
+        </div>
+    </aside>
+
+
     <!-- 顶栏：与前台一致的白色导航 -->
-    <header class="fixed top-0 left-0 right-0 h-16 bg-white/95 backdrop-blur border-b border-gray-200 z-30">
+    <!-- 顶栏：与前台首页一致 -->
+    <header class="fixed top-0 left-0 right-0 h-16 z-30"
+            style="background: rgba(255,255,255,0.86); border-bottom: 1px solid rgba(226,232,240,0.9);
+                   box-shadow: 0 1px 2px rgba(15,23,42,0.03);">
         <div class="container mx-auto h-full flex items-center px-4">
-            <a href="javascript:void(0)" onclick="goHome()"
-               class="mr-3 sm:mr-4 text-gray-500 hover:text-primary transition-colors flex items-center gap-1 text-sm">
-                <i class="fas fa-chevron-left text-xs"></i>
-                <span class="hidden sm:inline">返回首页</span>
-            </a>
-            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-blue-400 flex items-center justify-center mr-2.5">
-                <i class="fas fa-terminal text-white text-xs"></i>
-            </div>
-            <a href="javascript:void(0)" onclick="goHome()" class="text-base sm:text-lg font-bold text-gray-800">
+            <button onclick="toggleSidebar()"
+                    class="mr-4 text-gray-700 hover:text-primary transition-colors flex items-center"
+                    title="菜单">
+                <i class="fas fa-bars text-xl"></i>
+            </button>
+            <a href="javascript:void(0)" onclick="goHome()" class="text-xl font-bold text-gray-800">
                 API 请求测试
             </a>
             <div class="ml-auto flex items-center gap-2">
                 <button id="toggleHistory"
-                        class="px-3 py-2 bg-gray-50 text-gray-600 border border-gray-200 rounded-lg text-sm
-                               hover:bg-primary/5 hover:text-primary hover:border-primary/30
-                               transition-all duration-200 flex items-center gap-1.5">
+                        class="px-3 py-2 rounded-lg text-sm transition-all duration-200 flex items-center gap-1.5"
+                        style="background: #fff; color: #64748b; border: 1px solid rgba(226,232,240,0.9);">
                     <i class="fas fa-clock-rotate-left text-xs"></i>
                     <span class="hidden sm:inline">历史记录</span>
                 </button>
@@ -111,10 +326,12 @@
         </div>
     </header>
 
-    <main class="container mx-auto pt-20 pb-12 px-4 max-w-5xl">
+    <main class="container mx-auto pt-20 pb-12 px-4 max-w-6xl">
 
         <!-- Hero：与前台首页同款渐变卡片 -->
-        <div class="bg-gradient-to-r from-primary/10 to-blue-50 rounded-2xl p-5 sm:p-7 mb-6 border border-primary/10">
+        <div class="rounded-xl p-5 sm:p-7 mb-6"
+             style="background: #ffffff; border: 1px solid rgba(226,232,240,0.9);
+                    box-shadow: 0 1px 2px rgba(15,23,42,0.04), 0 1px 3px rgba(15,23,42,0.03);">
             <div class="flex items-center gap-3 sm:gap-4">
                 <div class="w-11 h-11 sm:w-12 sm:h-12 bg-gradient-to-br from-primary/20 to-blue-200 rounded-xl flex items-center justify-center flex-shrink-0">
                     <i class="fas fa-paper-plane text-primary text-lg sm:text-xl"></i>

@@ -425,6 +425,7 @@ if (!$is_mobile):
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 </style>
 
+<main class="mobile-main"><div class="mobile-container">
 <div class="fade-in-up">
     <!-- 用户信息卡片 -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
@@ -436,7 +437,8 @@ if (!$is_mobile):
                     <div class="w-full h-full bg-gradient-to-br from-purple-600 to-blue-600 rounded-full flex items-center justify-center text-white text-xl shadow-sm">
                         <i class="fas fa-user"></i>
                     </div>
-                <?php endif; ?>
+                </div></main>
+<?php endif; ?>
             </div>
             <div class="flex-1 min-w-0">
                 <h2 class="text-lg font-bold text-gray-800"><?php echo htmlspecialchars($user_nickname); ?></h2>

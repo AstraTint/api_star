@@ -268,14 +268,6 @@ CREATE TABLE IF NOT EXISTS `mail_config` (
 // 插入默认空记录
 $sql_list[] = "INSERT IGNORE INTO `mail_config` (`id`) VALUES (1);";
 
-// 17. 站点配置表（key-value 结构，替代 Cache/config.json）
-$sql_list[] = "
-CREATE TABLE IF NOT EXISTS `site_config` (
-    `key` VARCHAR(64) NOT NULL PRIMARY KEY COMMENT '配置项名称',
-    `value` LONGTEXT COMMENT '配置值',
-    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='站点配置表';";
-
 // 17. 赞助等级配置表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `sponsor_levels` (

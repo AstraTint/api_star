@@ -76,9 +76,23 @@ if ($ip_stmt) {
 
 <style>
 .log-page-wrap { max-width: 100%; overflow-x: hidden; box-sizing: border-box; }
-.log-stat-card { padding: 1.25rem; border-radius: 1rem; border: 1px solid var(--border-color); background: var(--bg-card); transition: transform 0.2s; }
+.log-stat-card {
+    padding: 1.1rem 1.25rem;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: #ffffff;
+    box-shadow: var(--elev-1);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.log-stat-card:hover { box-shadow: var(--elev-2); border-color: var(--line-strong); }
 .log-stat-card:hover { transform: translateY(-2px); }
-.log-stat-value { font-size: 1.75rem; font-weight: 700; background: linear-gradient(135deg, var(--primary), var(--primary-hover, #818cf8)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.log-stat-value {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+}
 .log-search-box { position: relative; }
 .log-search-box input { width:100%; padding: 0.625rem 0.875rem 0.625rem 2.5rem; border-radius: 0.75rem; border: 1px solid var(--border-color); background: var(--bg-input, rgba(0,0,0,0.05)); color: var(--text-primary); font-size: 0.875rem; outline: none; transition: border-color 0.2s; box-sizing: border-box; }
 .log-search-box input:focus { border-color: var(--primary); }
@@ -88,7 +102,14 @@ if ($ip_stmt) {
 .log-table td { padding: 0.75rem 1rem; font-size: 0.8125rem; border-bottom: 1px solid var(--border-color); color: var(--text-primary); }
 .log-table tr:hover td { background: var(--hover-bg, rgba(99,102,241,0.05)); }
 .log-table code { font-size: 0.75rem; padding: 0.25rem 0.5rem; border-radius: 0.375rem; background: var(--hover-bg, rgba(99,102,241,0.08)); color: var(--text-secondary); }
-.log-card { padding: 1rem; border-radius: 0.75rem; border: 1px solid var(--border-color); background: var(--bg-card); margin-bottom: 0.5rem; }
+.log-card {
+    padding: 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: #ffffff;
+    box-shadow: var(--elev-1);
+    margin-bottom: 0.6rem;
+}
 .log-empty { text-align: center; padding: 3rem 1rem; color: var(--text-secondary); }
 .log-empty i { font-size: 3rem; margin-bottom: 1rem; opacity: 0.3; }
 .ip-bar-container { height: 6px; border-radius: 3px; background: var(--hover-bg, rgba(99,102,241,0.08)); overflow: hidden; }
@@ -142,7 +163,7 @@ if ($ip_stmt) {
 </div>
 
 <!-- PC 端表格 -->
-<div class="hidden md:block overflow-x-auto" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:1rem;overflow:hidden;">
+<div class="hidden md:block overflow-x-auto" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;overflow:hidden;">
     <table class="log-table">
         <thead>
             <tr>

@@ -14,10 +14,6 @@ if ($mail_cfg) {
     $config['admin_email'] = $mail_cfg['admin_email'];
     $config['email_reply_time'] = $mail_cfg['email_reply_time'];
 }
-?>
-<?php include 'header.php'; ?>
-$admin_success_msg = $_SESSION['admin_success_msg'] ?? '';
-if (isset($_SESSION['admin_success_msg'])) unset($_SESSION['admin_success_msg']);
 
 // 处理表单提交
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -157,6 +153,14 @@ $config['anti_crawler_whitelist'] = $anti_crawler_whitelist;
         $error = '保存失败';
     }
 }
+
+?>
+
+<?php include 'header.php'; ?>
+$admin_success_msg = $_SESSION['admin_success_msg'] ?? '';
+if (isset($_SESSION['admin_success_msg'])) unset($_SESSION['admin_success_msg']);
+
+
 
 
 <div class="max-w-7xl mx-auto space-y-6">

@@ -271,6 +271,7 @@ if (!$is_mobile):
 
 <?php else: ?>
 <!-- ==================== 手机端：修改资料（匹配新下拉菜单风格） ==================== -->
+<main class="mobile-main"><div class="mobile-container">
 <div class="space-y-4">
     <!-- 用户信息 -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
@@ -300,7 +301,8 @@ if (!$is_mobile):
         </h3>
         <?php if ($avatar_success): ?>
             <div class="bg-green-50 border border-green-200 text-green-700 rounded-lg p-3 mb-3 text-sm flex items-center"><i class="fas fa-check-circle mr-2"></i> <?php echo $avatar_success; ?></div>
-        <?php endif; ?>
+        </div></main>
+<?php endif; ?>
         <?php if ($avatar_error): ?>
             <div class="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-3 text-sm flex items-center"><i class="fas fa-exclamation-circle mr-2"></i> <?php echo $avatar_error; ?></div>
         <?php endif; ?>

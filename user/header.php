@@ -140,6 +140,12 @@ if (isset($_SERVER['HTTP_USER_AGENT'])) {
             --line: rgba(226,232,240,0.9);
             --line-strong: rgba(203,213,225,0.9);
 
+            /* 兼容旧变量名（ticket.php 等页面在用） */
+            --glass-border: var(--line);
+            --bg-primary: #ffffff;
+            --hover-bg: rgba(99,102,241,0.06);
+            --primary-hover: #818cf8;
+
             /* 兼容旧变量名 */
             --border-color: var(--line);
             --shadow-sm: var(--elev-1);
@@ -382,7 +388,16 @@ if (isset($_SERVER['HTTP_USER_AGENT'])) {
             background-attachment: fixed;
             background-repeat: no-repeat;
         }
-        .pc-content { padding: 28px; max-width: 1180px; }
+        /* 内容区全宽：不再限制最大宽度，右侧不留空白 */
+        .pc-content {
+            padding: 24px 28px 32px;
+            width: 100%;
+            max-width: none;
+        }
+        /* 大屏时给一点内边距，避免贴边 */
+        @media (min-width: 1600px) {
+            .pc-content { padding: 28px 40px 40px; }
+        }
 
         /* ============================================================
            卡片
