@@ -2,35 +2,73 @@
 require_once 'function.php';
 require_once '../config.php';
 checkLogin();
+// 从数据库读取邮箱配置，合并到$config供页面使用
+$mail_cfg = getMailConfig();
+if ($mail_cfg) {
+    $config['smtp_host'] = $mail_cfg['smtp_host'];
+    $config['smtp_port'] = intval($mail_cfg['smtp_port']);
+    $config['smtp_user'] = $mail_cfg['smtp_user'];
+    $config['smtp_pass'] = $mail_cfg['smtp_pass'];
+    $config['smtp_from'] = $mail_cfg['smtp_from'];
+    $config['smtp_from_name'] = $mail_cfg['smtp_from_name'];
+    $config['admin_email'] = $mail_cfg['admin_email'];
+    $config['email_reply_time'] = $mail_cfg['email_reply_time'];
+}
+?>
+<?php include 'header.php'; ?>
 $admin_success_msg = $_SESSION['admin_success_msg'] ?? '';
 if (isset($_SESSION['admin_success_msg'])) unset($_SESSION['admin_success_msg']);
 
 // 处理表单提交
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $site_name = trim($_POST['site_name'] ?? '');
-    $site_description = trim($_POST['site_description'] ?? '');
-    $site_keywords = trim($_POST['site_keywords'] ?? '');
-    $site_icp = trim($_POST['site_icp'] ?? '');
-    $site_copyright = trim($_POST['site_copyright'] ?? '');
-    $admin_qq = trim($_POST['admin_qq'] ?? '');
-    $qq_online_time = trim($_POST['qq_online_time'] ?? '');
-    $qun = trim($_POST['qun'] ?? '');
-    $admin_email = trim($_POST['admin_email'] ?? '');
-    $email_reply_time = trim($_POST['email_reply_time'] ?? '');
-    $notice = trim($_POST['notice'] ?? '');
-    $wx_pay_qr = trim($_POST['wx_pay_qr'] ?? '');
-    $qq_pay_qr = trim($_POST['qq_pay_qr'] ?? '');
-    $alipay_pay_qr = trim($_POST['alipay_pay_qr'] ?? '');
+    // ============================================================
+    // 安全保护：只更新本次请求真的提交了的字段。
+    // 原来无条件读取所有字段并写库，任何只提交部分字段的请求
+    // （比如只发 site_name）都会把 SMTP 密码等配置清空。
+    // ============================================================
+    $__submitted = array_keys($_POST);
+
+    /**
+     * 取字段值：没提交就返回原值，避免误清空
+     * @param string $key     字段名
+     * @param mixed  $current 当前值
+     * @param bool   $isSecret 是否密码类（空字符串也不覆盖）
+     */
+    $__field = function ($key, $current, $isSecret = false) use ($__submitted) {
+        if (!in_array($key, $__submitted, true)) {
+            return $current;                       // 没提交 → 保持原值
+        }
+        $v = trim((string)($_POST[$key] ?? ''));
+        if ($isSecret && $v === '') {
+            return $current;                       // 密码留空 → 保持原值
+        }
+        return $v;
+    };
+
+    $site_name = $__field('site_name', $config['site_name'] ?? '');
+    $site_description = $__field('site_description', $config['site_description'] ?? '');
+    $site_keywords = $__field('site_keywords', $config['site_keywords'] ?? '');
+    $site_icp = $__field('site_icp', $config['site_icp'] ?? '');
+    $site_copyright = $__field('site_copyright', $config['site_copyright'] ?? '');
+    $admin_qq = $__field('admin_qq', $config['admin_qq'] ?? '');
+    $qq_online_time = $__field('qq_online_time', $config['qq_online_time'] ?? '');
+    $qun = $__field('qun', $config['qun'] ?? '');
+    $admin_email = $__field('admin_email', $config['admin_email'] ?? '');
+    $email_reply_time = $__field('email_reply_time', $config['email_reply_time'] ?? '');
+    $notice = $__field('notice', $config['notice'] ?? '');
+    $wx_pay_qr = $__field('wx_pay_qr', $config['wx_pay_qr'] ?? '');
+    $qq_pay_qr = $__field('qq_pay_qr', $config['qq_pay_qr'] ?? '');
+    $alipay_pay_qr = $__field('alipay_pay_qr', $config['alipay_pay_qr'] ?? '');
     $api_key_required = isset($_POST['api_key_required']) ? 1 : 0;
     $api_key_free_calls = intval($_POST['api_key_free_calls'] ?? 100);
     $api_rate_limit = intval($_POST['api_rate_limit'] ?? 60);
     $api_rate_limit_window = intval($_POST['api_rate_limit_window'] ?? 60);
-    $smtp_host = trim($_POST['smtp_host'] ?? '');
+    $smtp_host = $__field('smtp_host', $config['smtp_host'] ?? '');
     $smtp_port = intval($_POST['smtp_port'] ?? 465);
-    $smtp_user = trim($_POST['smtp_user'] ?? '');
-    $smtp_pass = trim($_POST['smtp_pass'] ?? '');
-    $smtp_from = trim($_POST['smtp_from'] ?? '');
-    $smtp_from_name = trim($_POST['smtp_from_name'] ?? '');
+    $smtp_user = $__field('smtp_user', $config['smtp_user'] ?? '');
+    $smtp_pass = $__field('smtp_pass', $config['smtp_pass'] ?? '', true);  // 密码留空不覆盖
+    $smtp_from = $__field('smtp_from', $config['smtp_from'] ?? '');
+    $smtp_from_name = $__field('smtp_from_name', $config['smtp_from_name'] ?? '');
 
     $sponsor_enabled = isset($_POST['sponsor_enabled']) ? 1 : 0;
 
@@ -98,7 +136,7 @@ $config['anti_crawler_whitelist'] = $anti_crawler_whitelist;
         foreach ($_POST['sponsor_levels'] as $lv) {
             $lv['name'] = trim($lv['name'] ?? '');
             $lv['min_amount'] = max(0, floatval($lv['min_amount'] ?? 0));
-            $lv['color'] = trim($lv['color'] ?? '#3b82f6');
+            $lv['color'] = trim($lv['color'] ?? '#6366f1');
             $lv['icon'] = trim($lv['icon'] ?? 'fas fa-star');
             $lv['sort_order'] = intval($lv['sort_order'] ?? 0);
             if (!empty($lv['name'])) {
@@ -120,20 +158,6 @@ $config['anti_crawler_whitelist'] = $anti_crawler_whitelist;
     }
 }
 
-// 从数据库读取邮箱配置，合并到$config供页面使用
-$mail_cfg = getMailConfig();
-if ($mail_cfg) {
-    $config['smtp_host'] = $mail_cfg['smtp_host'];
-    $config['smtp_port'] = intval($mail_cfg['smtp_port']);
-    $config['smtp_user'] = $mail_cfg['smtp_user'];
-    $config['smtp_pass'] = $mail_cfg['smtp_pass'];
-    $config['smtp_from'] = $mail_cfg['smtp_from'];
-    $config['smtp_from_name'] = $mail_cfg['smtp_from_name'];
-    $config['admin_email'] = $mail_cfg['admin_email'];
-    $config['email_reply_time'] = $mail_cfg['email_reply_time'];
-}
-?>
-<?php include 'header.php'; ?>
 
 <div class="max-w-7xl mx-auto space-y-6">
     <div class="glass-card rounded-2xl p-6">
@@ -176,6 +200,7 @@ if ($mail_cfg) {
     <?php endif; ?>
 
     <form method="post" class="space-y-6">
+        <!-- 网站信息 -->
         <div class="glass-card rounded-2xl p-6">
             <h2 class="text-lg font-bold mb-6" style="color: var(--text-primary);"><i class="fas fa-building mr-2" style="color: var(--text-secondary);"></i>网站信息</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -202,6 +227,7 @@ if ($mail_cfg) {
             </div>
         </div>
 
+        <!-- 管理员信息 -->
         <div class="glass-card rounded-2xl p-6">
             <h2 class="text-lg font-bold mb-6" style="color: var(--text-primary);"><i class="fas fa-envelope mr-2" style="color: var(--text-secondary);"></i>管理员信息</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -237,6 +263,7 @@ if ($mail_cfg) {
             </div>
         </div>
 
+        <!-- 网站公告 -->
         <div class="glass-card rounded-2xl p-6">
             <h2 class="text-lg font-bold mb-6" style="color: var(--text-primary);"><i class="fas fa-bullhorn mr-2" style="color: var(--text-secondary);"></i>网站公告</h2>
             <div class="md:col-span-2">
@@ -249,6 +276,7 @@ if ($mail_cfg) {
             </div>
         </div>
 
+        <!-- 赞助收款码图片 -->
         <div class="glass-card rounded-2xl p-6">
             <h2 class="text-lg font-bold mb-6" style="color: var(--text-primary);"><i class="fas fa-heart mr-2" style="color: var(--text-secondary);"></i>赞助收款码图片</h2>
             <p class="text-sm mb-4" style="color: var(--text-secondary);">配置收款码图片链接，将在前台"赞助作者"页面展示，至少填写一个即会显示。</p>
@@ -289,6 +317,7 @@ if ($mail_cfg) {
             </div>
         </div>
 
+        <!-- 邮件设置 -->
         <div class="glass-card rounded-2xl p-6">
             <h2 class="text-lg font-bold mb-6" style="color: var(--text-primary);"><i class="fas fa-paper-plane mr-2" style="color: var(--text-secondary);"></i>邮件设置</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -325,6 +354,7 @@ if ($mail_cfg) {
             </div>
         </div>
 
+        <!-- 网站保护 -->
         <div class="glass-card rounded-2xl p-6">
             <h2 class="text-lg font-bold mb-2" style="color: var(--text-primary);"><i class="fas fa-shield-alt mr-2" style="color: var(--text-secondary);"></i>网站保护</h2>
             <p class="text-sm mb-4" style="color: var(--text-secondary);">防止恶意刷接口、资源滥用。注意：API 接口无法通过 User-Agent 区分合法调用和恶意爬虫（两者都是代码请求），真正的防护靠频率限制 + apikey + IP 黑名单。</p>
@@ -359,6 +389,7 @@ if ($mail_cfg) {
             </div>
         </div>
 
+        <!-- SEO设置 -->
         <div class="glass-card rounded-2xl p-6">
             <h2 class="text-lg font-bold mb-2" style="color: var(--text-primary);"><i class="fas fa-search-plus mr-2" style="color: var(--text-secondary);"></i>搜索引擎优化（SEO）</h2>
             <p class="text-sm mb-6" style="color: var(--text-secondary);">配置网站的搜索引擎收录、社交媒体分享和自定义代码</p>
@@ -399,6 +430,7 @@ if ($mail_cfg) {
             </div>
         </div>
 
+        <!-- API设置 -->
         <div class="glass-card rounded-2xl p-6">
             <h2 class="text-lg font-bold mb-6" style="color: var(--text-primary);"><i class="fas fa-code mr-2" style="color: var(--text-secondary);"></i>API设置</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -427,6 +459,7 @@ if ($mail_cfg) {
             </div>
         </div>
 
+        <!-- 赞助等级设置 -->
         <div class="glass-card rounded-2xl p-6">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
@@ -452,11 +485,14 @@ if ($mail_cfg) {
             <p class="text-sm mb-4" style="color: var(--text-secondary);">自定义赞助等级名称、最低金额门槛、颜色和图标。等级按金额从小到大排列。</p>
             
             <div id="sponsorLevelsList">
+                <!-- JS动态渲染 -->
             </div>
             
+            <!-- 等级编辑弹窗 -->
             <div id="levelEditModal" class="fixed inset-0 z-50 hidden">
                 <div class="absolute inset-0 bg-black/60 backdrop-filter backdrop-blur-md" onclick="closeLevelModal()"></div>
                 <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-lg mx-4 rounded-3xl overflow-hidden" style="background:var(--bg-card);border:1px solid var(--border-color);box-shadow:0 25px 60px -12px rgba(0,0,0,0.5);max-height:90vh;overflow-y:auto;">
+                    <!-- 弹窗头部 -->
                     <div class="px-6 pt-5 pb-4" style="border-bottom:1px solid var(--border-color);">
                         <div class="flex items-center justify-between">
                             <h3 class="text-base font-semibold" style="color:var(--text-primary);" id="levelModalTitle">编辑等级</h3>
@@ -465,7 +501,9 @@ if ($mail_cfg) {
                             </button>
                         </div>
                     </div>
+                    <!-- 弹窗内容 -->
                     <div class="px-6 py-4 space-y-4">
+                        <!-- 顶部实时预览（横幅式） -->
                         <div id="livePreviewCard" class="rounded-2xl p-4 flex items-center gap-4 transition-all" style="background:linear-gradient(135deg,#ea580c,#c2410c);box-shadow:0 4px 24px rgba(234,88,12,0.25);">
                             <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white text-xl flex-shrink-0" style="background:rgba(255,255,255,0.2);backdrop-filter:blur(10px);">
                                 <i class="fas fa-star"></i>
@@ -484,6 +522,7 @@ if ($mail_cfg) {
                             <label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--text-secondary);">最低赞助金额（元）</label>
                             <input type="number" id="levelEditAmount" class="form-input" placeholder="0.01" step="0.01" min="0" oninput="updateLivePreview()">
                         </div>
+                        <!-- 主题色 -->
                         <div>
                             <label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--text-secondary);">主题色</label>
                             <div class="flex items-center gap-3 mb-2 p-2.5 rounded-xl" style="background:var(--hover-bg);border:1px solid var(--border-color);">
@@ -498,10 +537,11 @@ if ($mail_cfg) {
                             </div>
                             <div class="flex flex-wrap gap-1" id="colorPresets"></div>
                         </div>
+                        <!-- 图标 -->
                         <div>
                             <label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--text-secondary);">图标</label>
                             <div class="flex items-center gap-3 p-2.5 rounded-xl" style="background:var(--hover-bg);border:1px solid var(--border-color);">
-                                <div id="iconPreviewBox" class="w-9 h-9 rounded-xl flex items-center justify-center text-white text-base flex-shrink-0 transition-all" style="background:linear-gradient(135deg,var(--primary),#2563eb);">
+                                <div id="iconPreviewBox" class="w-9 h-9 rounded-xl flex items-center justify-center text-white text-base flex-shrink-0 transition-all" style="background:linear-gradient(135deg,var(--primary),#4f46e5);">
                                     <i class="fas fa-star"></i>
                                 </div>
                                 <div class="flex-1">
@@ -516,21 +556,25 @@ if ($mail_cfg) {
                             </div>
                         </div>
                     </div>
+                    <!-- 底部按钮 -->
                     <div class="px-6 py-4" style="border-top:1px solid var(--border-color);">
                         <div class="flex gap-3">
                             <button type="button" onclick="closeLevelModal()" class="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all" style="background:var(--hover-bg);color:var(--text-secondary);">取消</button>
-                            <button type="button" onclick="saveLevelEdit()" class="flex-1 py-2.5 rounded-xl text-sm font-medium text-white transition-all" style="background:linear-gradient(135deg,var(--primary),#2563eb);box-shadow:0 4px 12px rgba(59,130,246,0.3);">保存</button>
+                            <button type="button" onclick="saveLevelEdit()" class="flex-1 py-2.5 rounded-xl text-sm font-medium text-white transition-all" style="background:linear-gradient(135deg,var(--primary),#4f46e5);box-shadow:0 4px 12px rgba(99,102,241,0.3);">保存</button>
                         </div>
                     </div>
                 </div>
             </div>
+            <!-- 颜色选择器弹窗 -->
             <div id="colorPickerModal" class="fixed inset-0 z-[60] hidden">
                 <div class="absolute inset-0 bg-black/50" onclick="closeColorPicker()"></div>
                 <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-sm mx-4 rounded-3xl overflow-hidden" style="background:var(--bg-card);border:1px solid var(--border-color);box-shadow:0 25px 60px -12px rgba(0,0,0,0.5);">
+                    <!-- 头部 -->
                     <div class="px-5 pt-4 pb-3 flex items-center justify-between" style="border-bottom:1px solid var(--border-color);">
                         <h3 class="text-sm font-semibold" style="color:var(--text-primary);">调色盘</h3>
                         <button type="button" onclick="closeColorPicker()" class="w-7 h-7 rounded-lg flex items-center justify-center transition-all" style="color:var(--text-secondary);background:var(--hover-bg);"><i class="fas fa-times text-xs"></i></button>
                     </div>
+                    <!-- 颜色预览条 -->
                     <div class="px-5 py-3 flex items-center gap-4" style="border-bottom:1px solid var(--border-color);">
                         <div id="cpPreview" class="w-14 h-14 rounded-2xl flex-shrink-0 transition-all" style="background:#ea580c;box-shadow:0 4px 20px rgba(234,88,12,0.35),inset 0 1px 0 rgba(255,255,255,0.2);"></div>
                         <div class="flex-1">
@@ -542,29 +586,35 @@ if ($mail_cfg) {
                             <input type="text" id="cpHexInput" class="w-24 text-right bg-transparent border-0 text-sm font-mono font-semibold outline-none" style="color:var(--text-primary);" value="#EA580C" oninput="onCpHexInput(this.value)">
                         </div>
                     </div>
+                    <!-- Canvas 颜色面板 -->
                     <div class="px-5 py-4">
                         <div class="flex gap-3">
+                            <!-- SV 面板 -->
                             <div class="flex-1 relative">
                                 <canvas id="cpCanvas" width="240" height="200" class="w-full rounded-xl cursor-crosshair" style="border:1px solid var(--border-color);display:block;"></canvas>
                                 <div id="cpCursor" class="absolute w-4 h-4 rounded-full border-2 border-white pointer-events-none" style="box-shadow:0 0 0 1px rgba(0,0,0,0.3),inset 0 0 0 1px rgba(0,0,0,0.3);transform:translate(-50%,-50%);top:0;left:0;"></div>
                             </div>
+                            <!-- 色相条 -->
                             <div class="relative" style="width:20px;">
                                 <canvas id="cpHueBar" width="20" height="200" class="w-full rounded-lg cursor-pointer" style="display:block;"></canvas>
                                 <div id="cpHueCursor" class="absolute w-6 h-2 rounded-full border-2 border-white pointer-events-none" style="box-shadow:0 0 0 1px rgba(0,0,0,0.3);left:-2px;top:0;"></div>
                             </div>
                         </div>
                     </div>
+                    <!-- 快捷色块 -->
                     <div class="px-5 pb-2">
                         <span class="text-[10px] font-medium uppercase tracking-wider" style="color:var(--text-secondary);">快捷选取</span>
                     </div>
                     <div class="px-5 pb-5 flex flex-wrap gap-2" id="cpQuickColors"></div>
+                    <!-- 确认按钮 -->
                     <div class="px-5 pb-5">
-                        <button onclick="confirmColorPicker()" class="w-full py-2.5 rounded-xl text-sm font-medium text-white transition-all" style="background:linear-gradient(135deg,var(--primary),#2563eb);box-shadow:0 4px 12px rgba(59,130,246,0.3);">应用此颜色</button>
+                        <button onclick="confirmColorPicker()" class="w-full py-2.5 rounded-xl text-sm font-medium text-white transition-all" style="background:linear-gradient(135deg,var(--primary),#4f46e5);box-shadow:0 4px 12px rgba(99,102,241,0.3);">应用此颜色</button>
                     </div>
                 </div>
             </div>
         </div>
 
+        <!-- 提交按钮 -->
         <div class="flex items-center gap-4">
             <button type="submit" class="btn btn-primary px-6 py-3">
                 <i class="fas fa-save mr-2"></i> 保存设置
@@ -578,6 +628,7 @@ if ($mail_cfg) {
 
 <?php include 'footer.php'; ?>
 
+<!-- 在线时间选择弹窗 -->
 <div id="timeModal" class="fixed inset-0 z-50 hidden">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeTimeModal()"></div>
     <div class="absolute inset-x-4 top-1/2 max-w-md mx-auto glass-card rounded-2xl p-5 sm:p-6" style="transform: translateY(-50%); animation: modalSlideUp 0.3s ease-out forwards; max-height: 85vh; overflow-y: auto;">
@@ -590,6 +641,7 @@ if ($mail_cfg) {
             </button>
         </div>
 
+        <!-- 快捷选项 -->
         <div class="mb-4">
             <p class="text-xs sm:text-sm font-medium mb-2" style="color: var(--text-primary);">快捷选择 <span style="color: var(--text-secondary); font-weight:normal;">（可多选）</span></p>
             <div class="flex flex-wrap gap-2" id="quickTimeOptions">
@@ -604,6 +656,7 @@ if ($mail_cfg) {
             </div>
         </div>
 
+        <!-- 自定义时间段 -->
         <div class="mb-4">
             <p class="text-xs sm:text-sm font-medium mb-2" style="color: var(--text-primary);">时间段</p>
             <div class="grid grid-cols-2 gap-2 mb-2">
@@ -628,11 +681,13 @@ if ($mail_cfg) {
             </div>
         </div>
 
+        <!-- 补充说明 -->
         <div class="mb-5">
             <p class="text-xs sm:text-sm font-medium mb-2" style="color: var(--text-primary);">补充说明</p>
             <input type="text" id="customTimeInput" class="form-input text-sm" placeholder="例如：周一至周五、节假日除外等">
         </div>
 
+        <!-- 底部操作 -->
         <div class="pt-3 flex gap-2" style="border-top: 1px solid var(--border-color);">
             <button type="button" onclick="confirmTimeSetting()" class="btn btn-primary text-sm py-2 px-4 flex-1">
                 <i class="fas fa-check mr-1"></i> 确定
@@ -652,12 +707,13 @@ if ($mail_cfg) {
 </style>
 
 <script>
+// ========== 赞助等级管理 ==========
 var sponsorLevels = <?php echo json_encode(getSponsorLevelsFromDB(), JSON_UNESCAPED_UNICODE); ?>;
 
 // 预设颜色盘
 var colorPresets = [
     '#ef4444','#f97316','#f59e0b','#eab308','#84cc16','#22c55e','#10b981','#14b8a6',
-    '#06b6d4','#0ea5e9','#3b82f6','#3b82f6','#3b82f6','#3b82f6','#d946ef','#ec4899',
+    '#06b6d4','#0ea5e9','#3b82f6','#6366f1','#8b5cf6','#a855f7','#d946ef','#ec4899',
     '#f43f5e','#dc2626','#c2410c','#a16207','#4d7c0f','#15803d','#0f766e','#0e7490',
     '#0369a1','#1d4ed8','#4338ca','#6d28d9','#7e22ce','#a21caf','#be185d','#9f1239'
 ];
@@ -723,6 +779,7 @@ function renderSponsorLevels() {
     container.innerHTML = html;
 }
 
+// ========== 颜色选择器 ==========
 function initColorPresets() {
     var container = document.getElementById('colorPresets');
     if (!container) return;
@@ -735,13 +792,14 @@ function initColorPresets() {
     var qc = document.getElementById('cpQuickColors');
     if (qc) {
         var qhtml = '';
-        ['#ef4444','#f97316','#f59e0b','#22c55e','#06b6d4','#3b82f6','#3b82f6','#ec4899','#1e293b','#6b7280'].forEach(function(c) {
+        ['#ef4444','#f97316','#f59e0b','#22c55e','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#1e293b','#6b7280'].forEach(function(c) {
             qhtml += '<div onclick="setCpFromHex(\'' + c + '\')" class="w-7 h-7 rounded-lg cursor-pointer border transition-all hover:scale-110" style="background:' + c + ';border-color:transparent;"></div>';
         });
         qc.innerHTML = qhtml;
     }
 }
 
+// ========== Canvas 颜色选择器 ==========
 var cpHue = 15, cpSat = 0.9, cpVal = 0.85;
 var cpDragging = null; // 'sv' | 'hue' | null
 
@@ -979,6 +1037,7 @@ function updateColorPreview(hex) {
     });
 }
 
+// ========== 图标选择器 ==========
 function onIconTextInput(val) {
     updateIconPreview(val);
     updateLivePreview();
@@ -998,6 +1057,7 @@ function updateIconPreview(ic) {
     });
 }
 
+// ========== 实时预览 ==========
 function adjustColor(hex, amount) {
     hex = hex.replace('#', '');
     var r = Math.max(0, Math.min(255, parseInt(hex.substring(0,2), 16) + amount));
@@ -1024,14 +1084,15 @@ function updateLivePreview() {
     if (iconEl) iconEl.className = icon;
 }
 
+// ========== 弹窗操作 ==========
 function addSponsorLevel() {
     document.getElementById('levelModalTitle').textContent = '添加等级';
     document.getElementById('levelEditIndex').value = '-1';
     document.getElementById('levelEditName').value = '';
     document.getElementById('levelEditAmount').value = '';
-    document.getElementById('levelEditColorText').value = '#3b82f6';
+    document.getElementById('levelEditColorText').value = '#6366f1';
     document.getElementById('levelEditIconText').value = 'fas fa-star';
-    updateColorPreview('#3b82f6');
+    updateColorPreview('#6366f1');
     updateIconPreview('fas fa-star');
     document.getElementById('levelEditModal').classList.remove('hidden');
 }
@@ -1176,6 +1237,7 @@ function clearTimeSetting() {
     closeTimeModal();
 }
 
+// ========== 邮箱回复时间弹窗 ==========
 function openEmailTimeModal() {
     document.getElementById('emailTimeModal').classList.remove('hidden');
 }
@@ -1227,6 +1289,7 @@ function clearEmailTimeSetting() {
 }
 </script>
 
+<!-- 邮箱回复时间选择弹窗 -->
 <div id="emailTimeModal" class="fixed inset-0 z-50 hidden">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeEmailTimeModal()"></div>
     <div class="absolute inset-x-4 top-1/2 max-w-md mx-auto glass-card rounded-2xl p-5 sm:p-6" style="transform: translateY(-50%); animation: modalSlideUp 0.3s ease-out forwards; max-height: 85vh; overflow-y: auto;">

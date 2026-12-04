@@ -53,11 +53,13 @@ function getMobileStatusLabel($status) {
 
 if (!$is_mobile):
 ?>
-<div class="grid grid-cols-5 gap-6">
-    <div class="col-span-2">
+<!-- ==================== 电脑端：问题反馈 ==================== -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <!-- 左侧：提交反馈 -->
+    <div class="lg:col-span-2">
         <div class="pc-card">
             <div class="pc-card-header">
-                <div class="card-icon" style="background:rgba(59,130,246,0.1);color:#3b82f6;"><i class="fas fa-paper-plane"></i></div>
+                <div class="card-icon" style="background:rgba(99,102,241,0.1);color:#6366f1;"><i class="fas fa-paper-plane"></i></div>
                 <h3>提交反馈</h3>
             </div>
             <div class="pc-card-body">
@@ -75,6 +77,7 @@ if (!$is_mobile):
         </div>
     </div>
 
+    <!-- 右侧：反馈列表 -->
     <div class="col-span-3">
         <div class="pc-card">
             <div class="pc-card-header">
@@ -101,18 +104,20 @@ if (!$is_mobile):
                                 <?php endif; ?>
                             </div>
                         </div>
+                        <!-- 原始反馈内容 -->
                         <div style="padding:12px 16px;background:var(--bg-secondary);border-radius:10px;margin-bottom:12px;">
                             <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-                                <span style="font-size:12px;font-weight:600;color:#3b82f6;"><i class="fas fa-user mr-1"></i>我</span>
+                                <span style="font-size:12px;font-weight:600;color:#6366f1;"><i class="fas fa-user mr-1"></i>我</span>
                                 <span style="font-size:12px;color:#94a3b8;"><?php echo $feedback['create_time']; ?></span>
                             </div>
                             <p style="font-size:14px;color:var(--text-primary);line-height:1.6;"><?php echo htmlspecialchars($feedback['content']); ?></p>
                         </div>
+                        <!-- 对话记录 -->
                         <?php if (!empty($feedback['replies'])): ?>
                         <?php foreach ($feedback['replies'] as $reply):
                             $is_admin = $reply['type'] == 1;
-                            $bg_style = $is_admin ? 'background:rgba(59,130,246,0.04);border:1px solid rgba(59,130,246,0.1);border-left:4px solid #3b82f6;' : 'background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.1);border-left:4px solid #3b82f6;';
-                            $label_color = $is_admin ? '#3b82f6' : '#3b82f6';
+                            $bg_style = $is_admin ? 'background:rgba(59,130,246,0.04);border:1px solid rgba(59,130,246,0.1);border-left:4px solid #3b82f6;' : 'background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.1);border-left:4px solid #6366f1;';
+                            $label_color = $is_admin ? '#3b82f6' : '#6366f1';
                             $label_icon = $is_admin ? 'fa-reply' : 'fa-user';
                             $label_text = $is_admin ? '管理员回复' : '我的追问';
                         ?>
@@ -126,6 +131,7 @@ if (!$is_mobile):
                         </div>
                         <?php endforeach; ?>
                         <?php endif; ?>
+                        <!-- 旧版兼容 -->
                         <?php if (!empty($feedback['reply']) && empty($feedback['replies'])): ?>
                         <div style="margin-top:12px;padding:14px 16px;background:rgba(59,130,246,0.04);border-radius:10px;border:1px solid rgba(59,130,246,0.1);">
                             <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
@@ -136,6 +142,7 @@ if (!$is_mobile):
                             <p style="font-size:13px;color:var(--text-primary);line-height:1.6;"><?php echo htmlspecialchars($feedback['reply']); ?></p>
                         </div>
                         <?php endif; ?>
+                        <!-- 追加回复按钮 -->
                         <?php if ($feedback['status'] == 0 || $feedback['status'] == 1): ?>
                         <div style="margin-top:12px;">
                             <button onclick="openReplyBox(<?php echo $feedback['id']; ?>)" class="pc-btn pc-btn-primary" style="padding:6px 14px;font-size:12px;"><i class="fas fa-comment-dots mr-1"></i>追加回复</button>
@@ -158,6 +165,8 @@ if (!$is_mobile):
 </div>
 
 <?php else: ?>
+<!-- ==================== 手机端：问题反馈 ==================== -->
+<!-- 反馈表单 -->
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 mb-4 overflow-hidden">
     <div class="px-4 py-3 bg-gray-50 border-b border-gray-100">
         <h2 class="font-semibold text-gray-800 text-sm">提交反馈</h2>
@@ -182,6 +191,7 @@ if (!$is_mobile):
     </div>
 </div>
 
+<!-- 反馈列表 -->
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="px-4 py-3 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
         <h2 class="font-semibold text-gray-800 text-sm">我的反馈</h2>
@@ -208,6 +218,7 @@ if (!$is_mobile):
                             <?php endif; ?>
                         </div>
                     </div>
+                    <!-- 原始反馈 -->
                     <div class="bg-gray-50 rounded-lg p-3 mb-2">
                         <div class="flex items-center gap-2 mb-1">
                             <span class="text-xs font-medium text-indigo-500"><i class="fas fa-user mr-1"></i>我</span>
@@ -215,6 +226,7 @@ if (!$is_mobile):
                         </div>
                         <p class="text-gray-700 text-sm"><?php echo htmlspecialchars($feedback['content']); ?></p>
                     </div>
+                    <!-- 对话记录 -->
                     <?php if (!empty($feedback['replies'])): ?>
                     <?php foreach ($feedback['replies'] as $reply):
                         $is_admin = $reply['type'] == 1;
@@ -233,6 +245,7 @@ if (!$is_mobile):
                     </div>
                     <?php endforeach; ?>
                     <?php endif; ?>
+                    <!-- 旧版兼容 -->
                     <?php if (!empty($feedback['reply']) && empty($feedback['replies'])): ?>
                     <div class="mt-2 p-3 bg-blue-50 rounded-xl border border-blue-100">
                         <div class="flex items-center gap-2 mb-1">
@@ -243,6 +256,7 @@ if (!$is_mobile):
                         <p class="text-gray-700 text-sm"><?php echo htmlspecialchars($feedback['reply']); ?></p>
                     </div>
                     <?php endif; ?>
+                    <!-- 追加回复 -->
                     <?php if ($feedback['status'] == 0 || $feedback['status'] == 1): ?>
                     <div class="mt-2">
                         <button onclick="openReplyBox(<?php echo $feedback['id']; ?>)" class="text-xs text-blue-500 hover:text-blue-600 px-2 py-1 rounded-lg hover:bg-blue-50 transition-colors">

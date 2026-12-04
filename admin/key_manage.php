@@ -7,6 +7,7 @@ if (isset($_SESSION['admin_success_msg'])) unset($_SESSION['admin_success_msg'])
 // 自动初始化表（防止报错）
 initApiKeyTable();
 
+// ====== AJAX 接口：处理审核/拒绝/删除/筛选 ======
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_action'])) {
     header('Content-Type: application/json; charset=utf-8');
     $action = $_POST['ajax_action'];
@@ -221,6 +222,7 @@ if (!$conn) {
         </div>
     </div>
 
+    <!-- 统计卡片 -->
     <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <button onclick="filterTable(4)" id="card-4" class="glass-card rounded-2xl p-5 glass-card-hover text-left <?php echo $status_filter === 4 ? 'ring-2 ring-gray-400' : ''; ?>">
             <div class="flex items-center gap-4">
@@ -279,6 +281,7 @@ if (!$conn) {
         </button>
     </div>
 
+    <!-- 搜索筛选卡片 -->
     <div class="glass-card rounded-2xl p-4 sm:p-6">
         <div class="flex items-center gap-2 mb-4">
             <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: var(--primary-light);">
@@ -318,6 +321,7 @@ if (!$conn) {
         <p id="filterResult" class="mt-3 text-xs hidden" style="color: var(--text-secondary);">找到 <span id="filterCount" class="font-medium" style="color: var(--primary);">0</span> 条记录</p>
     </div>
 
+    <!-- 状态筛选标签 -->
     <div class="flex flex-wrap gap-2">
         <button onclick="filterTable(-1)" id="filter-btn--1" class="btn <?php echo $status_filter === -1 ? 'btn-primary' : 'btn-secondary'; ?> text-xs py-1.5 px-3">
             <i class="fas fa-list mr-1"></i> 全部
@@ -339,6 +343,7 @@ if (!$conn) {
         </button>
     </div>
 
+    <!-- 生成密钥的弹窗 -->
     <div id="generateModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
         <div class="glass-card rounded-2xl w-full max-w-md p-6 mx-4">
             <div class="flex justify-between items-center mb-4">
@@ -364,6 +369,7 @@ if (!$conn) {
         </div>
     </div>
 
+    <!-- 消息提示 -->
     <div id="toast" class="hidden glass-card rounded-xl p-4 flex items-center" style="border-left: 4px solid var(--primary);">
         <i class="fas fa-check-circle mr-3" style="color: var(--primary);"></i>
         <span id="toastMsg" style="color: var(--text-primary);"></span>
@@ -398,6 +404,7 @@ if (!$conn) {
 
     <?php echo $create_msg; ?>
 
+    <!-- 数据表格区域 -->
     <div class="glass-card rounded-2xl overflow-hidden" id="table-container">
         <?php if (empty($list)): ?>
             <div class="p-12 text-center" id="empty-msg">
@@ -407,6 +414,7 @@ if (!$conn) {
                 <p style="color: var(--text-secondary);">暂无密钥数据</p>
             </div>
         <?php else: ?>
+            <!-- 桌面端表格 -->
             <div class="hidden md:block overflow-x-auto" id="desktop-table">
                 <table class="data-table">
                     <thead>
@@ -475,7 +483,7 @@ if (!$conn) {
                                             <?php if ($item['status'] != 3): ?><option value="3">已封禁</option><?php endif; ?>
                                         </select>
                                     <?php endif; ?>
-                                    <button onclick="handleAction(<?php echo $item['id']; ?>, 'delete')" class="btn btn-danger text-xs py-1.5 px-3" style="background: #2563eb;"><i class="fas fa-trash-alt mr-1"></i>删除</button>
+                                    <button onclick="handleAction(<?php echo $item['id']; ?>, 'delete')" class="btn btn-danger text-xs py-1.5 px-3" style="background: #7c3aed;"><i class="fas fa-trash-alt mr-1"></i>删除</button>
                                 </div>
                             </td>
                         </tr>
@@ -484,6 +492,7 @@ if (!$conn) {
                 </table>
             </div>
 
+            <!-- 移动端卡片式布局 -->
             <div class="md:hidden divide-y" style="border-color: var(--border-color);" id="mobile-list">
                 <?php $index = 1; foreach ($list as $item): ?>
                 <div class="p-4" id="m-row-<?php echo $item['id']; ?>" data-keyword="<?php echo strtolower(xssFilter($item['qq']) . ' ' . xssFilter($item['api_key'])); ?>" data-status="<?php echo $item['status']; ?>">
@@ -544,7 +553,7 @@ if (!$conn) {
                                 <?php if ($item['status'] != 3): ?><option value="3">已封禁</option><?php endif; ?>
                             </select>
                         <?php endif; ?>
-                        <button onclick="handleAction(<?php echo $item['id']; ?>, 'delete')" class="btn btn-danger text-xs py-1.5 px-3" style="background: #2563eb;"><i class="fas fa-trash-alt mr-1"></i>删除</button>
+                        <button onclick="handleAction(<?php echo $item['id']; ?>, 'delete')" class="btn btn-danger text-xs py-1.5 px-3" style="background: #7c3aed;"><i class="fas fa-trash-alt mr-1"></i>删除</button>
                     </div>
                 </div>
                 <?php endforeach; ?>

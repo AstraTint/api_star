@@ -1,5 +1,5 @@
 <?php
-require_once '../function.php';
+require_once __DIR__ . '/../function.php';
 checkLogin();
 
 header('Content-Type: application/json; charset=utf-8');

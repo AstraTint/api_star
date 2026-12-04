@@ -10,6 +10,7 @@ if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
 $id = (int)$_GET['id'];
 $item = null;
 
+// 获取当前记录
 $res = mysqli_query($conn, "SELECT * FROM ip_blacklist WHERE id = $id LIMIT 1");
 if (mysqli_num_rows($res) > 0) {
     $item = mysqli_fetch_assoc($res);
@@ -18,6 +19,7 @@ if (mysqli_num_rows($res) > 0) {
     exit;
 }
 
+// 提交修改
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ip     = trim($_POST['ip']);
     $reason = trim($_POST['reason']);

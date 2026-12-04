@@ -132,34 +132,58 @@ require_once 'header.php';
 
 if (!$is_mobile):
 ?>
-<div class="uc-banner-glass" style="position: relative; border-radius: 16px; padding: 28px 32px; color: #fff; margin-bottom: 1.5rem; overflow: hidden; background: linear-gradient(135deg, #3b82f6, #60a5fa, #93c5fd); box-shadow: 0 8px 24px -8px rgba(59,130,246,0.30);">
-    <div style="position: relative; z-index: 2;">
-        <div class="flex items-center justify-between">
+<!-- ==================== 电脑端：个人详情 ==================== -->
+<!-- 欢迎横幅 -->
+<!-- 欢迎横幅：白色卡片 + 玻璃质感，与全站统一 -->
+<div class="pc-card mb-5" style="overflow:hidden;position:relative;">
+    <!-- 顶部一道渐变高光 -->
+    <div style="position:absolute;top:0;left:0;right:0;height:3px;
+                background:linear-gradient(90deg,#6366f1,#8b5cf6,#06b6d4);"></div>
+    <div style="padding:28px 32px;">
+        <div class="flex items-center justify-between flex-wrap gap-4">
             <div class="flex items-center gap-5">
-                <div style="width:64px;height:64px;border-radius:18px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:28px;color:white;overflow:hidden;">
+                <div style="width:64px;height:64px;border-radius:16px;overflow:hidden;flex-shrink:0;
+                            background:linear-gradient(135deg,#6366f1,#8b5cf6);
+                            display:flex;align-items:center;justify-content:center;
+                            box-shadow:0 4px 14px -4px rgba(99,102,241,0.4);">
                     <?php if ($user_qq): ?>
-                        <img src="https://q1.qlogo.cn/g?b=qq&nk=<?php echo $user_qq; ?>&s=640" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:18px;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-                        <div style="display:none;width:64px;height:64px;border-radius:18px;background:rgba(255,255,255,0.2);align-items:center;justify-content:center;color:white;font-size:28px;"><i class="fas fa-user"></i></div>
+                        <img src="https://q1.qlogo.cn/g?b=qq&nk=<?php echo $user_qq; ?>&s=640" alt=""
+                             style="width:100%;height:100%;object-fit:cover;"
+                             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                        <i class="fas fa-user" style="display:none;color:#fff;font-size:26px;"></i>
                     <?php else: ?>
-                        <i class="fas fa-user"></i>
+                        <i class="fas fa-user" style="color:#fff;font-size:26px;"></i>
                     <?php endif; ?>
                 </div>
                 <div>
-                    <h2 style="color:white;font-size:20px;font-weight:700;">欢迎回来，<?php echo htmlspecialchars($user_nickname); ?><?php if ($is_sponsor): ?><span style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-left: 10px; vertical-align: middle; display: inline-block;"><i class="fas fa-crown" style="margin-right: 4px; font-size: 10px;"></i>赞助用户</span><?php endif; ?></h2>
-                    <p style="color:rgba(255,255,255,0.7);font-size:13px;margin-top:4px;">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 style="color:var(--text-primary);font-size:20px;font-weight:700;margin:0;">
+                            <?php echo htmlspecialchars($user_nickname); ?>
+                        </h2>
+                        <?php if ($is_sponsor): ?>
+                        <span style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;
+                                     padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600;
+                                     display:inline-flex;align-items:center;gap:4px;">
+                            <i class="fas fa-crown" style="font-size:9px;"></i>赞助用户
+                        </span>
+                        <?php endif; ?>
+                    </div>
+                    <p style="color:var(--text-secondary);font-size:13px;margin:6px 0 0;">
                         <?php echo $is_sponsor ? '<i class="fas fa-gem mr-1"></i>感谢您对繁星API的支持' : '普通用户 · 可申请APIKey调用接口'; ?>
                         <?php if (isset($user_info['create_time'])): ?>
-                            <span style="margin-left:12px;"><i class="far fa-clock mr-1"></i>注册于 <?php echo formatRelativeTime($user_info['create_time']); ?></span>
+                            <span style="margin-left:12px;opacity:.8;">
+                                <i class="far fa-clock mr-1"></i>注册于 <?php echo formatRelativeTime($user_info['create_time']); ?>
+                            </span>
                         <?php endif; ?>
                     </p>
                 </div>
             </div>
-            <div class="flex gap-3">
-                <a href="apply_key.php" class="pc-btn" style="background:rgba(255,255,255,0.2);color:white;border:1px solid rgba(255,255,255,0.3);backdrop-filter:blur(4px);">
-                    <i class="fas fa-plus mr-1"></i>申请密钥
+            <div class="flex gap-2 flex-wrap">
+                <a href="apply_key.php" class="pc-btn pc-btn-primary">
+                    <i class="fas fa-plus"></i>申请密钥
                 </a>
-                <a href="profile.php" class="pc-btn" style="background:rgba(255,255,255,0.2);color:white;border:1px solid rgba(255,255,255,0.3);backdrop-filter:blur(4px);">
-                    <i class="fas fa-edit mr-1"></i>修改资料
+                <a href="profile.php" class="pc-btn pc-btn-secondary">
+                    <i class="fas fa-edit"></i>修改资料
                 </a>
             </div>
         </div>
@@ -167,7 +191,8 @@ if (!$is_mobile):
 </div>
 
 <?php if ($notice): ?>
-<div class="pc-alert pc-alert-info mb-6">
+<!-- 系统公告 -->
+<div class="pc-alert pc-alert-info mb-5">
     <i class="fas fa-bullhorn"></i>
     <div>
         <div style="font-weight:600;margin-bottom:2px;">系统公告</div>
@@ -177,15 +202,16 @@ if (!$is_mobile):
 <?php endif; ?>
 
 <?php if (isset($delete_msg)): ?>
-<div class="pc-alert pc-alert-success mb-6"><i class="fas fa-check-circle"></i><?php echo $delete_msg; ?></div>
+<div class="pc-alert pc-alert-success mb-5"><i class="fas fa-check-circle"></i><?php echo $delete_msg; ?></div>
 <?php endif; ?>
 <?php if (isset($cancel_msg)): ?>
-<div class="pc-alert pc-alert-success mb-6"><i class="fas fa-check-circle"></i><?php echo $cancel_msg; ?></div>
+<div class="pc-alert pc-alert-success mb-5"><i class="fas fa-check-circle"></i><?php echo $cancel_msg; ?></div>
 <?php endif; ?>
 
-<div class="grid grid-cols-4 gap-5 mb-6">
+<!-- 统计卡片 -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
     <div class="pc-stat-card">
-        <div class="pc-stat-icon" style="background:rgba(59,130,246,0.1);color:#3b82f6;"><i class="fas fa-key"></i></div>
+        <div class="pc-stat-icon" style="background:rgba(99,102,241,0.1);color:#6366f1;"><i class="fas fa-key"></i></div>
         <div><div class="pc-stat-value"><?php echo count($api_keys); ?></div><div class="pc-stat-label">API密钥</div></div>
     </div>
     <div class="pc-stat-card">
@@ -202,15 +228,16 @@ if (!$is_mobile):
     </div>
 </div>
 
-<div class="grid grid-cols-3 gap-6">
-    <div class="col-span-2 space-y-6">
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <!-- 左侧：基本信息 + API密钥 -->
+    <div class="lg:col-span-2 space-y-5">
         <div class="pc-card">
             <div class="pc-card-header">
-                <div class="card-icon" style="background:rgba(59,130,246,0.1);color:#3b82f6;"><i class="fas fa-user"></i></div>
+                <div class="card-icon" style="background:rgba(99,102,241,0.1);color:#6366f1;"><i class="fas fa-user"></i></div>
                 <h3>基本信息</h3>
             </div>
             <div class="pc-card-body">
-                <div class="grid grid-cols-2 gap-x-8">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
                     <div class="pc-list-item"><span class="pc-list-item-label"><i class="fas fa-hashtag mr-2 text-gray-400"></i>用户ID</span><span class="pc-list-item-value"><?php echo $user_id; ?></span></div>
                     <div class="pc-list-item"><span class="pc-list-item-label"><i class="fab fa-qq mr-2 text-gray-400"></i>QQ号</span><span class="pc-list-item-value"><?php echo $user_qq; ?></span></div>
                     <div class="pc-list-item"><span class="pc-list-item-label"><i class="fas fa-envelope mr-2 text-gray-400"></i>邮箱</span><span class="pc-list-item-value"><?php echo htmlspecialchars($user_email); ?></span></div>
@@ -225,6 +252,7 @@ if (!$is_mobile):
             </div>
         </div>
 
+        <!-- API密钥列表 -->
         <div class="pc-card">
             <div class="pc-card-header">
                 <div class="card-icon" style="background:rgba(16,185,129,0.1);color:#10b981;"><i class="fas fa-key"></i></div>
@@ -244,7 +272,7 @@ if (!$is_mobile):
                     <?php foreach ($api_keys as $key): ?>
                     <div style="padding:16px 24px;border-bottom:1px solid var(--border-color);">
                         <div class="flex items-center justify-between mb-2">
-                            <code style="font-size:13px;color:#3b82f6;background:rgba(59,130,246,0.06);padding:4px 10px;border-radius:6px;font-family:monospace;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?php echo htmlspecialchars($key['api_key']); ?></code>
+                            <code style="font-size:13px;color:#6366f1;background:rgba(99,102,241,0.06);padding:4px 10px;border-radius:6px;font-family:monospace;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?php echo htmlspecialchars($key['api_key']); ?></code>
                             <?php if ($key['status'] == 1): ?><span class="pc-tag pc-tag-green">已启用</span>
                             <?php elseif ($key['status'] == 0): ?><span class="pc-tag pc-tag-yellow"><i class="fas fa-clock mr-1"></i>待审核</span>
                             <?php elseif ($key['status'] == 2): ?><span class="pc-tag pc-tag-red">已拒绝</span>
@@ -275,7 +303,9 @@ if (!$is_mobile):
         </div>
     </div>
 
+    <!-- 右侧 -->
     <div class="col-span-1 space-y-6">
+        <!-- 快捷操作 -->
         <div class="pc-card">
             <div class="pc-card-header">
                 <div class="card-icon" style="background:rgba(59,130,246,0.1);color:#3b82f6;"><i class="fas fa-bolt"></i></div>
@@ -283,8 +313,8 @@ if (!$is_mobile):
             </div>
             <div class="pc-card-body" style="padding:16px 24px;">
                 <div class="space-y-3">
-                    <a href="apply_key.php" class="flex items-center gap-3 p-3 rounded-xl" style="background:rgba(59,130,246,0.04);text-decoration:none;color:var(--text-primary);transition:all 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.08)'" onmouseout="this.style.background='rgba(59,130,246,0.04)'">
-                        <div style="width:40px;height:40px;border-radius:12px;background:rgba(59,130,246,0.1);display:flex;align-items:center;justify-content:center;color:#3b82f6;font-size:16px;flex-shrink:0;">
+                    <a href="apply_key.php" class="flex items-center gap-3 p-3 rounded-xl" style="background:rgba(99,102,241,0.04);text-decoration:none;color:var(--text-primary);transition:all 0.2s;" onmouseover="this.style.background='rgba(99,102,241,0.08)'" onmouseout="this.style.background='rgba(99,102,241,0.04)'">
+                        <div style="width:40px;height:40px;border-radius:12px;background:rgba(99,102,241,0.1);display:flex;align-items:center;justify-content:center;color:#6366f1;font-size:16px;flex-shrink:0;">
                             <i class="fas fa-plus-circle"></i>
                         </div>
                         <div>
@@ -310,8 +340,8 @@ if (!$is_mobile):
                             <div style="font-size:12px;color:var(--text-secondary);">遇到问题随时反馈</div>
                         </div>
                     </a>
-                    <a href="../links.php" target="_blank" class="flex items-center gap-3 p-3 rounded-xl" style="background:rgba(59,130,246,0.04);text-decoration:none;color:var(--text-primary);transition:all 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.08)'" onmouseout="this.style.background='rgba(59,130,246,0.04)'">
-                        <div style="width:40px;height:40px;border-radius:12px;background:rgba(59,130,246,0.1);display:flex;align-items:center;justify-content:center;color:#3b82f6;font-size:16px;flex-shrink:0;">
+                    <a href="../links.php" target="_blank" class="flex items-center gap-3 p-3 rounded-xl" style="background:rgba(139,92,246,0.04);text-decoration:none;color:var(--text-primary);transition:all 0.2s;" onmouseover="this.style.background='rgba(139,92,246,0.08)'" onmouseout="this.style.background='rgba(139,92,246,0.04)'">
+                        <div style="width:40px;height:40px;border-radius:12px;background:rgba(139,92,246,0.1);display:flex;align-items:center;justify-content:center;color:#8b5cf6;font-size:16px;flex-shrink:0;">
                             <i class="fas fa-link"></i>
                         </div>
                         <div>
@@ -323,6 +353,7 @@ if (!$is_mobile):
             </div>
         </div>
 
+        <!-- 可用API -->
         <?php if (!empty($display_apis)): ?>
         <div class="pc-card">
             <div class="pc-card-header">
@@ -334,7 +365,7 @@ if (!$is_mobile):
                 <div class="space-y-2">
                     <?php foreach ($display_apis as $api): ?>
                     <div class="flex items-center gap-3 p-2.5 rounded-lg" style="background:var(--bg-main);">
-                        <div style="width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,rgba(59,130,246,0.1),rgba(147,197,253,0.1));display:flex;align-items:center;justify-content:center;color:#3b82f6;font-size:13px;flex-shrink:0;">
+                        <div style="width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,rgba(99,102,241,0.1),rgba(139,92,246,0.1));display:flex;align-items:center;justify-content:center;color:#6366f1;font-size:13px;flex-shrink:0;">
                             <i class="fas fa-plug"></i>
                         </div>
                         <div class="flex-1 min-w-0">
@@ -351,6 +382,7 @@ if (!$is_mobile):
         </div>
         <?php endif; ?>
 
+        <!-- 赞助记录 -->
         <div class="pc-card">
             <div class="pc-card-header">
                 <div class="card-icon" style="background:rgba(16,185,129,0.1);color:#10b981;"><i class="fas fa-heart"></i></div>
@@ -381,6 +413,7 @@ if (!$is_mobile):
 </div>
 
 <?php else: ?>
+<!-- ==================== 手机端：个人详情 ==================== -->
 <style>
 @keyframes fadeInUp {
     from { opacity: 0; transform: translateY(20px); }
@@ -393,13 +426,14 @@ if (!$is_mobile):
 </style>
 
 <div class="fade-in-up">
+    <!-- 用户信息卡片 -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
         <div class="flex items-center gap-4">
             <div class="w-14 h-14 flex-shrink-0">
                 <?php if ($user_qq): ?>
                     <img src="https://q1.qlogo.cn/g?b=qq&nk=<?php echo $user_qq; ?>&s=640" alt="头像" class="w-full h-full rounded-full object-cover border-2 border-white shadow-sm">
                 <?php else: ?>
-                    <div class="w-full h-full bg-gradient-to-br from-blue-600 to-blue-600 rounded-full flex items-center justify-center text-white text-xl shadow-sm">
+                    <div class="w-full h-full bg-gradient-to-br from-purple-600 to-blue-600 rounded-full flex items-center justify-center text-white text-xl shadow-sm">
                         <i class="fas fa-user"></i>
                     </div>
                 <?php endif; ?>
@@ -436,12 +470,13 @@ if (!$is_mobile):
                 <div class="text-xs text-gray-500">赞助</div>
             </div>
             <div class="text-center">
-                <div class="text-sm font-bold text-blue-600">¥<?php echo formatMoney($total_sponsor); ?></div>
+                <div class="text-sm font-bold text-purple-600">¥<?php echo formatMoney($total_sponsor); ?></div>
                 <div class="text-xs text-gray-500">总额</div>
             </div>
         </div>
     </div>
 
+    <!-- 系统公告 -->
     <?php if ($notice): ?>
     <div class="bg-blue-50 rounded-xl p-3.5 mb-4 border border-blue-100">
         <div class="flex items-start gap-2.5">
@@ -463,6 +498,7 @@ if (!$is_mobile):
     </div>
     <?php endif; ?>
 
+    <!-- 快捷操作 -->
     <div class="grid grid-cols-4 gap-3 mb-4">
         <a href="apply_key.php" class="flex flex-col items-center gap-1.5 py-3 bg-white rounded-xl shadow-sm border border-gray-100">
             <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
@@ -483,13 +519,14 @@ if (!$is_mobile):
             <span class="text-xs text-gray-600">问题反馈</span>
         </a>
         <a href="../links.php" target="_blank" class="flex flex-col items-center gap-1.5 py-3 bg-white rounded-xl shadow-sm border border-gray-100">
-            <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-                <i class="fas fa-link text-blue-500"></i>
+            <div class="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center">
+                <i class="fas fa-link text-purple-500"></i>
             </div>
             <span class="text-xs text-gray-600">友情链接</span>
         </a>
     </div>
 
+    <!-- 基本信息 -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
         <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
             <i class="fas fa-user text-blue-500 mr-2"></i> 基本信息
@@ -516,6 +553,7 @@ if (!$is_mobile):
         </div>
     </div>
 
+    <!-- APIKey列表 -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
         <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
             <i class="fas fa-key text-blue-500 mr-2"></i> API密钥列表
@@ -565,17 +603,18 @@ if (!$is_mobile):
         <?php endif; ?>
     </div>
 
+    <!-- 可用API接口 -->
     <?php if (!empty($display_apis)): ?>
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
         <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
-            <i class="fas fa-code text-blue-500 mr-2"></i> 可用接口
+            <i class="fas fa-code text-purple-500 mr-2"></i> 可用接口
             <span class="ml-auto text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded-full"><?php echo $total_apis; ?> 个</span>
         </h3>
         <div class="grid grid-cols-2 gap-2">
             <?php foreach ($display_apis as $api): ?>
             <div class="flex items-center gap-2 p-2.5 bg-gray-50 rounded-lg">
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-50 to-blue-50 flex items-center justify-center flex-shrink-0">
-                    <i class="fas fa-plug text-blue-500 text-xs"></i>
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-plug text-purple-500 text-xs"></i>
                 </div>
                 <div class="flex-1 min-w-0">
                     <div class="text-xs font-medium text-gray-700 truncate" title="<?php echo htmlspecialchars($api['name']); ?>"><?php echo htmlspecialchars($api['name']); ?></div>
@@ -589,6 +628,7 @@ if (!$is_mobile):
     </div>
     <?php endif; ?>
 
+    <!-- 赞助记录 -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
         <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
             <i class="fas fa-heart text-red-500 mr-2"></i> 赞助记录

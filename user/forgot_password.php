@@ -64,12 +64,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_code'])) {
                     $siteName = htmlspecialchars($config['site_name'] ?? 'API系统');
                     $subject = '【' . $siteName . '】密码重置验证码';
                     $message = '<!DOCTYPE html>
-<html>
+<html style="color-scheme: light;">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <title>密码重置验证码</title>
 </head>
 <body style="margin:0;padding:0;background:#0f172a;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;">
@@ -128,7 +128,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_code'])) {
     // 刷新图形验证码
     $new_captcha = generateCaptcha(4);
     $_SESSION['captcha'] = $new_captcha;
-    $response['new_captcha'] = $new_captcha;
+    // 安全修复(2026-12-04)：不能把验证码答案返回给客户端，否则验证码形同虚设
+    // 前端不需要这个字段，出错时会调用 refreshCaptcha() 重新取图
 
     ob_end_clean();
     header('Content-Type: application/json; charset=utf-8');
@@ -208,48 +209,38 @@ if ($step !== 3 && isset($_SESSION['reset_verified']) && $_SESSION['reset_verifi
 }
 ?>
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" style="color-scheme: light;">
 <head>
+    <!-- 防止手机深色模式反色 -->
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f8fafc">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>忘记密码 - <?php echo htmlspecialchars($config['site_name']); ?></title>
-    <script src="https://cdn.jsdelivr.net/npm/tailwindcss-cdn@3.4.10/tailwindcss.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script>
         tailwind.config = {
             darkMode: 'class',
-            theme: { extend: { colors: { primary: { DEFAULT: '#3b82f6', light: '#818cf8', dark: '#2563eb' } } } }
+            theme: { extend: { colors: { primary: { DEFAULT: '#6366f1', light: '#818cf8', dark: '#4f46e5' } } } }
         }
     </script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
         :root {
+            color-scheme: light;
             --bg-primary: #ffffff; --bg-secondary: #f8fafc; --bg-card: rgba(255,255,255,0.7);
             --text-primary: #0f172a; --text-secondary: #64748b; --border-color: rgba(226,232,240,0.8);
-            --primary: #3b82f6; --primary-light: rgba(59,130,246,0.1);
+            --primary: #6366f1; --primary-light: rgba(99,102,241,0.1);
             --shadow: 0 4px 6px -1px rgba(0,0,0,0.05); --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08);
-            --hover-bg: rgba(59,130,246,0.06); --glass-border: rgba(255,255,255,0.5);
+            --hover-bg: rgba(99,102,241,0.06); --glass-border: rgba(255,255,255,0.5);
             --input-bg: rgba(255,255,255,0.8); --input-border: rgba(226,232,240,0.8);
-            --input-focus-border: #3b82f6; --input-focus-ring: rgba(59,130,246,0.15);
+            --input-focus-border: #6366f1; --input-focus-ring: rgba(99,102,241,0.15);
             --error-bg: rgba(239,68,68,0.08); --error-border: rgba(239,68,68,0.2); --error-text: #ef4444;
             --page-bg-from: #f8fafc; --page-bg-to: #eef2ff; --captcha-bg: rgba(241,245,249,0.8);
             --success-bg: rgba(16,185,129,0.08); --success-border: rgba(16,185,129,0.2); --success-text: #10b981;
         }
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --bg-primary: #0f172a; --bg-secondary: #1e293b; --bg-card: rgba(30,41,59,0.6);
-                --text-primary: #f1f5f9; --text-secondary: #94a3b8; --border-color: rgba(255,255,255,0.08);
-                --primary: #818cf8; --primary-light: rgba(129,140,248,0.15);
-                --shadow: 0 4px 6px -1px rgba(0,0,0,0.3); --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.4);
-                --hover-bg: rgba(129,140,248,0.08); --glass-border: rgba(255,255,255,0.08);
-                --input-bg: rgba(15,23,42,0.6); --input-border: rgba(255,255,255,0.1);
-                --input-focus-border: #818cf8; --input-focus-ring: rgba(129,140,248,0.2);
-                --error-bg: rgba(239,68,68,0.1); --error-border: rgba(239,68,68,0.2); --error-text: #f87171;
-                --page-bg-from: #0f172a; --page-bg-to: #1e1b4b; --captcha-bg: rgba(30,41,59,0.6);
-                --success-bg: rgba(16,185,129,0.1); --success-border: rgba(16,185,129,0.2); --success-text: #34d399;
-            }
-        }
+        
         html.dark {
             --bg-primary: #0f172a; --bg-secondary: #1e293b; --bg-card: rgba(30,41,59,0.6);
             --text-primary: #f1f5f9; --text-secondary: #94a3b8; --border-color: rgba(255,255,255,0.08);
@@ -265,37 +256,61 @@ if ($step !== 3 && isset($_SESSION['reset_verified']) && $_SESSION['reset_verifi
         html.light {
             --bg-primary: #ffffff; --bg-secondary: #f8fafc; --bg-card: rgba(255,255,255,0.7);
             --text-primary: #0f172a; --text-secondary: #64748b; --border-color: rgba(226,232,240,0.8);
-            --primary: #3b82f6; --primary-light: rgba(59,130,246,0.1);
+            --primary: #6366f1; --primary-light: rgba(99,102,241,0.1);
             --shadow: 0 4px 6px -1px rgba(0,0,0,0.05); --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08);
-            --hover-bg: rgba(59,130,246,0.06); --glass-border: rgba(255,255,255,0.5);
+            --hover-bg: rgba(99,102,241,0.06); --glass-border: rgba(255,255,255,0.5);
             --input-bg: rgba(255,255,255,0.8); --input-border: rgba(226,232,240,0.8);
-            --input-focus-border: #3b82f6; --input-focus-ring: rgba(59,130,246,0.15);
+            --input-focus-border: #6366f1; --input-focus-ring: rgba(99,102,241,0.15);
             --error-bg: rgba(239,68,68,0.08); --error-border: rgba(239,68,68,0.2); --error-text: #ef4444;
             --page-bg-from: #f8fafc; --page-bg-to: #eef2ff; --captcha-bg: rgba(241,245,249,0.8);
             --success-bg: rgba(16,185,129,0.08); --success-border: rgba(16,185,129,0.15); --success-text: #10b981;
         }
         * { transition: background-color 0.3s ease, border-color 0.3s ease, color 0.2s ease; }
         body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; background: linear-gradient(135deg, var(--page-bg-from), var(--page-bg-to)); color: var(--text-primary); }
-        .glass-card { background: var(--bg-card); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-color); }
+        /* 清晰玻璃卡片：不用模糊，底色 0.78 保证文字清晰可见 */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            border-radius: 16px;
+            box-shadow:
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+                inset 0 -1px 0 0 rgba(255, 255, 255, 0.35),
+                0 1px 0 0 rgba(148, 163, 184, 0.12),
+                0 12px 40px -20px rgba(15, 23, 42, 0.22);
+            position: relative;
+            isolation: isolate;
+        }
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            pointer-events: none;
+            border-radius: 16px 16px 0 0;
+            background: linear-gradient(90deg,
+                rgba(255, 255, 255, 0) 0%,
+                rgba(255, 255, 255, 0.95) 20%,
+                rgba(255, 255, 255, 0.95) 80%,
+                rgba(255, 255, 255, 0) 100%);
+        }
         .form-input { width: 100%; padding: 10px 14px 10px 42px; border-radius: 10px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text-primary); font-size: 14px; outline: none; }
         .form-input::placeholder { color: var(--text-secondary); opacity: 0.6; }
         .form-input:focus { border-color: var(--input-focus-border); box-shadow: 0 0 0 3px var(--input-focus-ring); }
         .form-input-noicon { padding-left: 14px; }
         .form-label { display: block; font-size: 13px; font-weight: 500; color: var(--text-secondary); margin-bottom: 6px; }
-        .btn-primary { width: 100%; padding: 12px; border-radius: 10px; border: none; background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; font-weight: 600; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
-        .btn-primary:hover { opacity: 0.92; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(59,130,246,0.35); }
+        .btn-primary { width: 100%; padding: 12px; border-radius: 10px; border: none; background: linear-gradient(135deg, #6366f1, #4f46e5); color: white; font-weight: 600; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-primary:hover { opacity: 0.92; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,0.35); }
         .btn-primary:active { transform: translateY(0); }
         .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
         .btn-secondary { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); font-weight: 600; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
         .btn-secondary:hover { background: var(--hover-bg); }
-        .captcha-container { background: var(--captcha-bg); border: 1px solid var(--input-border); border-radius: 10px; padding: 6px 8px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; min-width: 90px; height: 44px; user-select: none; }
+        /* 验证码容器：尺寸与图片一致（120×40），padding 归零避免裁切 */
+        .captcha-container { background: var(--captcha-bg); border: 1px solid var(--input-border); border-radius: 10px; padding: 0; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; width: 120px; height: 40px; overflow: hidden; flex-shrink: 0; user-select: none; }
         .captcha-container:hover { border-color: var(--primary); }
-        .captcha-container img { border-radius: 6px; display: block; }
+        .captcha-container img { border-radius: 6px; display: block; width: 120px; height: 40px; object-fit: contain; }
         .msg-box { border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
         .msg-error { background: var(--error-bg); border: 1px solid var(--error-border); color: var(--error-text); }
         .msg-success { background: var(--success-bg); border: 1px solid var(--success-border); color: var(--success-text); }
-        .theme-toggle { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-secondary); background: transparent; border: 1px solid var(--border-color); position: absolute; top: 16px; right: 16px; }
-        .theme-toggle:hover { background: var(--hover-bg); color: var(--primary); }
         .step-indicator { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 28px; }
         .step-dot { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; border: 2px solid var(--border-color); color: var(--text-secondary); background: var(--bg-primary); position: relative; z-index: 1; }
         .step-dot.active { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
@@ -307,34 +322,39 @@ if ($step !== 3 && isset($_SESSION['reset_verified']) && $_SESSION['reset_verifi
         .login-card-wrapper { position: relative; }
         .login-card-wrapper::before { content: ''; position: absolute; top: -1px; left: 15%; right: 15%; height: 1px; background: linear-gradient(90deg, transparent, #f59e0b, #ef4444, transparent); opacity: 0.5; z-index: 1; }
         @keyframes orbFloat { 0%, 100% { transform: translate(0, 0); } 33% { transform: translate(25px, -20px); } 66% { transform: translate(-20px, 15px); } }
+
+        /* 主面板：清晰玻璃（底色 0.78 保证文字清晰） */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            box-shadow:
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+                0 1px 0 0 rgba(148, 163, 184, 0.10),
+                0 12px 40px -20px rgba(15, 23, 42, 0.22);
+        }
     </style>
     <script>
         (function() {
             const savedTheme = localStorage.getItem('admin-theme');
-            const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
             if (savedTheme === 'dark' || (!savedTheme && systemDark)) document.documentElement.classList.add('dark');
             else if (savedTheme === 'light') document.documentElement.classList.add('light');
         })();
-        function toggleTheme() {
-            const html = document.documentElement;
-            if (html.classList.contains('dark')) { html.classList.remove('dark'); html.classList.add('light'); localStorage.setItem('admin-theme', 'light'); }
-            else { html.classList.remove('light'); html.classList.add('dark'); localStorage.setItem('admin-theme', 'dark'); }
-        }
     </script>
 </head>
 <body>
-    <button onclick="toggleTheme()" class="theme-toggle" title="切换主题"><i class="fas fa-sun"></i></button>
 
+    <!-- 背景装饰 -->
     <div style="position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;">
         <div style="position:absolute;width:350px;height:350px;background:rgba(245,158,11,0.06);border-radius:50%;filter:blur(80px);top:-10%;right:-5%;animation:orbFloat 18s ease-in-out infinite;"></div>
         <div style="position:absolute;width:280px;height:280px;background:rgba(239,68,68,0.05);border-radius:50%;filter:blur(80px);bottom:-8%;left:-5%;animation:orbFloat 22s ease-in-out infinite reverse;"></div>
-        <div style="position:absolute;width:200px;height:200px;background:rgba(59,130,246,0.04);border-radius:50%;filter:blur(60px);top:45%;left:15%;animation:orbFloat 15s ease-in-out infinite;animation-delay:-5s;"></div>
+        <div style="position:absolute;width:200px;height:200px;background:rgba(99,102,241,0.04);border-radius:50%;filter:blur(60px);top:45%;left:15%;animation:orbFloat 15s ease-in-out infinite;animation-delay:-5s;"></div>
     </div>
 
     <div class="min-h-screen flex items-center justify-center p-4">
         <div class="w-full max-w-md animate-fade-in">
             <div class="login-card-wrapper">
             <div class="glass-card rounded-2xl p-8">
+                <!-- Logo -->
                 <div class="text-center mb-6">
                     <div class="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4" style="background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); box-shadow: 0 8px 24px rgba(245,158,11,0.3);">
                         <i class="fas fa-key text-white text-2xl"></i>
@@ -343,6 +363,7 @@ if ($step !== 3 && isset($_SESSION['reset_verified']) && $_SESSION['reset_verifi
                     <p class="mt-2 text-sm" style="color: var(--text-secondary);">通过邮箱验证码重置密码</p>
                 </div>
 
+                <!-- 步骤指示器 -->
                 <div class="step-indicator">
                     <div class="step-dot <?php echo $step >= 1 ? ($step > 1 ? 'done' : 'active') : ''; ?>">
                         <?php if ($step > 1): ?><i class="fas fa-check" style="font-size:12px"></i><?php else: ?>1<?php endif; ?>
@@ -370,6 +391,7 @@ if ($step !== 3 && isset($_SESSION['reset_verified']) && $_SESSION['reset_verifi
                 <?php endif; ?>
 
                 <?php if ($step === 0): ?>
+                <!-- 重置成功 -->
                 <div class="text-center py-4">
                     <div class="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4" style="background: rgba(16,185,129,0.1);">
                         <i class="fas fa-check text-2xl" style="color: #10b981;"></i>
@@ -382,6 +404,7 @@ if ($step !== 3 && isset($_SESSION['reset_verified']) && $_SESSION['reset_verifi
                 </div>
 
                 <?php elseif ($step === 1): ?>
+                <!-- 步骤1：输入QQ号 -->
                 <form id="step1Form" class="space-y-5">
                     <?php echo csrfField(); ?>
                     <div>
@@ -411,6 +434,7 @@ if ($step !== 3 && isset($_SESSION['reset_verified']) && $_SESSION['reset_verifi
                 </form>
 
                 <?php elseif ($step === 2): ?>
+                <!-- 步骤2：输入邮箱验证码 -->
                 <form method="post" class="space-y-5">
                     <input type="hidden" name="verify_code" value="1">
                     <div class="rounded-xl p-4 mb-2" style="background: var(--primary-light);">
@@ -440,6 +464,7 @@ if ($step !== 3 && isset($_SESSION['reset_verified']) && $_SESSION['reset_verifi
                 </form>
 
                 <?php elseif ($step === 3): ?>
+                <!-- 步骤3：重置密码 -->
                 <form method="post" class="space-y-5">
                     <input type="hidden" name="reset_password" value="1">
                     <div class="rounded-xl p-4 mb-2" style="background: var(--primary-light);">
@@ -469,6 +494,7 @@ if ($step !== 3 && isset($_SESSION['reset_verified']) && $_SESSION['reset_verifi
                 </form>
                 <?php endif; ?>
 
+                <!-- 底部链接 -->
                 <div class="mt-6 text-center space-y-2">
                     <a href="login.php" class="text-sm font-medium hover:underline inline-flex items-center gap-1" style="color: var(--primary);">
                         <i class="fas fa-arrow-left text-xs"></i> 返回登录

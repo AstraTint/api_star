@@ -2,6 +2,7 @@
 if (!defined('IN_ADMIN')){
     exit('禁止直接访问');
 }
+
 require_once '../config.php';
 
 // 获取当前页面文件名
@@ -18,6 +19,8 @@ $nav_items = [
     ['id' => 'feedback', 'label' => '反馈管理', 'icon' => 'fa-comment-dots', 'href' => 'feedback_manage.php', 'pages' => ['feedback_manage.php']],
     ['id' => 'black', 'label' => 'IP黑名单', 'icon' => 'fa-user-slash', 'href' => 'black.php', 'pages' => ['black.php', 'black_edit.php']],
     ['id' => 'log', 'label' => '调用记录', 'icon' => 'fa-history', 'href' => 'api_call_log.php', 'pages' => ['api_call_log.php']],
+    ['id' => 'oplog', 'label' => '操作日志', 'icon' => 'fa-clipboard-list', 'href' => 'logs.php', 'pages' => ['logs.php']],
+    ['id' => 'loginact', 'label' => '登录动态', 'icon' => 'fa-user-clock', 'href' => 'login_activity.php', 'pages' => ['login_activity.php']],
     ['id' => 'setting', 'label' => '系统设置', 'icon' => 'fa-cog', 'href' => 'setting.php', 'pages' => ['setting.php']],
 ];
 
@@ -31,587 +34,917 @@ function isNavActive($item, $current) {
     }
     return false;
 }
-
-$page_names = [
-    'index.php' => '控制台',
-    'api_manage.php' => 'API管理',
-    'api_edit.php' => 'API编辑',
-    'user_manage.php' => '用户管理',
-    'key_manage.php' => 'API KEY',
-    'link_manage.php' => '友链管理',
-    'link_edit.php' => '友链编辑',
-    'sponsor_manage.php' => '赞助管理',
-    'sponsor_edit.php' => '赞助编辑',
-    'feedback_manage.php' => '反馈管理',
-    'black.php' => 'IP黑名单',
-    'black_edit.php' => '黑名单编辑',
-    'api_call_log.php' => '调用记录',
-    'setting.php' => '系统设置',
-    'password.php' => '修改密码',
-    'user_api_log.php' => '用户API记录',
-    'logs.php' => '系统日志',
-];
-$page_title = $page_names[$current_page] ?? '管理';
 ?>
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" style="color-scheme: light;">
 <head>
     <meta charset="UTF-8">
+    <!-- 关键：必须在所有 CSS 之前声明。
+         否则系统深色模式下，浏览器会先按深色渲染首帧，
+         等 CSS 生效再切回浅色 —— 这就是刷新时"闪一下"的原因。 -->
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f8fafc">
+    <meta name="supported-color-schemes" content="light">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo htmlspecialchars($config['site_name']); ?> - <?php echo $page_title; ?></title>
-    <meta name="description" content="繁星API后台管理系统">
-    <link rel="icon" type="image/x-icon" href="../favicon.ico">
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
-    <style>
-        :root {
-            --bg-main: #f9fafb;
-            --bg-card: #ffffff;
-            --text-primary: #1f2937;
-            --text-secondary: #6b7280;
-            --border-color: #f3f4f6;
-            --primary: #3b82f6;
-            --primary-light: #eff6ff;
-            --primary-dark: #2563eb;
-            --success: #10b981;
-            --warning: #f59e0b;
-            --danger: #ef4444;
-        }
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
+    <title><?php echo htmlspecialchars($config['site_name']); ?> - 后台管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            DEFAULT: '#6366f1',
+                            light: '#818cf8',
+                            dark: '#4f46e5',
+                        },
+                        slate: {
+                            850: '#1e293b',
+                            900: '#0f172a',
+                            950: '#020617',
+                        }
+                    }
+                }
             }
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        html, body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+        :root {
+            color-scheme: light;
+            /* ===== 设计令牌 ===== */
+            --radius-sm: 8px;
+            --radius: 12px;
+            --radius-lg: 16px;
+            --elev-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
+            --elev-2: 0 2px 4px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.05);
+            --elev-3: 0 4px 8px rgba(15, 23, 42, 0.05), 0 12px 32px rgba(15, 23, 42, 0.08);
+            --line: rgba(226, 232, 240, 0.9);
+            --line-strong: rgba(203, 213, 225, 0.9);
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: rgba(255,255,255,0.8);
+            --text-primary: #0f172a;
+            --text-secondary: #64748b;
+            --border-color: rgba(226,232,240,0.8);
+            --primary: #6366f1;
+            --primary-light: rgba(99,102,241,0.1);
+            --shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08);
+            --sidebar-bg: rgba(255,255,255,0.95);
+            --sidebar-border: rgba(226,232,240,0.8);
+            --header-bg: rgba(255,255,255,0.85);
+            --hover-bg: rgba(99,102,241,0.06);
+            --active-bg: rgba(99,102,241,0.1);
+            --active-text: #6366f1;
+            --glass-border: rgba(255,255,255,0.5);
+        }
+
+        * {
+            transition: background-color 0.3s ease, border-color 0.3s ease, color 0.2s ease;
+        }
+
         body {
-            min-height: 100vh;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-secondary);
             color: var(--text-primary);
-            background: var(--bg-main);
-        }
-        a { color: var(--primary); text-decoration: none; }
-        a:hover { color: var(--primary-dark); }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
-        img { max-width: 100%; height: auto; }
-
-        /* Tailwind 工具类（部分） */
-        .container { max-width: 100%; }
-        .flex { display: flex; }
-        .inline-flex { display: inline-flex; }
-        .items-center { align-items: center; }
-        .justify-between { justify-content: space-between; }
-        .justify-center { justify-content: center; }
-        .gap-1 { gap: 0.25rem; }
-        .gap-2 { gap: 0.5rem; }
-        .gap-3 { gap: 0.75rem; }
-        .gap-4 { gap: 1rem; }
-        .flex-1 { flex: 1; }
-        .flex-shrink-0 { flex-shrink: 0; }
-        .hidden { display: none; }
-        .text-xs { font-size: 0.75rem; }
-        .text-sm { font-size: 0.875rem; }
-        .text-base { font-size: 1rem; }
-        .text-lg { font-size: 1.125rem; }
-        .text-xl { font-size: 1.25rem; }
-        .text-2xl { font-size: 1.5rem; }
-        .font-medium { font-weight: 500; }
-        .font-semibold { font-weight: 600; }
-        .font-bold { font-weight: 700; }
-        .rounded-lg { border-radius: 0.5rem; }
-        .rounded-xl { border-radius: 0.75rem; }
-        .rounded-2xl { border-radius: 1rem; }
-        .rounded-full { border-radius: 9999px; }
-        .text-center { text-align: center; }
-        .text-left { text-align: left; }
-        .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .min-w-0 { min-width: 0; }
-        .relative { position: relative; }
-        .absolute { position: absolute; }
-        .fixed { position: fixed; }
-        .w-full { width: 100%; }
-        .space-y-1 > * + * { margin-top: 0.25rem; }
-        .space-y-2 > * + * { margin-top: 0.5rem; }
-        .space-y-3 > * + * { margin-top: 0.75rem; }
-        .space-y-4 > * + * { margin-top: 1rem; }
-        .space-y-6 > * + * { margin-top: 1.5rem; }
-        .grid { display: grid; }
-        .grid-cols-1 { grid-template-columns: 1fr; }
-        .grid-cols-2 { grid-template-columns: repeat(2, 1fr); }
-        .grid-cols-3 { grid-template-columns: repeat(3, 1fr); }
-        .grid-cols-4 { grid-template-columns: repeat(4, 1fr); }
-        .col-span-1 { grid-column: span 1; }
-        .col-span-2 { grid-column: span 2; }
-        .p-2 { padding: 0.5rem; }
-        .p-3 { padding: 0.75rem; }
-        .p-4 { padding: 1rem; }
-        .p-5 { padding: 1.25rem; }
-        .p-6 { padding: 1.5rem; }
-        .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
-        .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
-        .px-4 { padding-left: 1rem; padding-right: 1rem; }
-        .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
-        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
-        .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
-        .mb-1 { margin-bottom: 0.25rem; }
-        .mb-2 { margin-bottom: 0.5rem; }
-        .mb-3 { margin-bottom: 0.75rem; }
-        .mb-4 { margin-bottom: 1rem; }
-        .mb-5 { margin-bottom: 1.25rem; }
-        .mb-6 { margin-bottom: 1.5rem; }
-        .mb-8 { margin-bottom: 2rem; }
-        .mt-1 { margin-top: 0.25rem; }
-        .mt-2 { margin-top: 0.5rem; }
-        .mt-4 { margin-top: 1rem; }
-        .ml-1 { margin-left: 0.25rem; }
-        .ml-2 { margin-left: 0.5rem; }
-        .ml-3 { margin-left: 0.75rem; }
-        .ml-auto { margin-left: auto; }
-        .mr-1 { margin-right: 0.25rem; }
-        .mr-2 { margin-right: 0.5rem; }
-        .mr-3 { margin-right: 0.75rem; }
-        .mx-auto { margin-left: auto; margin-right: auto; }
-        .bg-white { background: #fff; }
-        .bg-gray-50 { background: #f9fafb; }
-        .bg-gray-100 { background: #f3f4f6; }
-        .text-gray-400 { color: #9ca3af; }
-        .text-gray-500 { color: #6b7280; }
-        .text-gray-600 { color: #4b5563; }
-        .text-gray-700 { color: #374151; }
-        .text-gray-800 { color: #1f2937; }
-        .text-primary { color: var(--primary); }
-        .text-success { color: var(--success); }
-        .text-danger { color: var(--danger); }
-        .text-warning { color: var(--warning); }
-        .shadow-sm { box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
-        .shadow { box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06); }
-        .shadow-md { box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06); }
-        .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
-        .border { border: 1px solid var(--border-color); }
-        .border-t { border-top: 1px solid var(--border-color); }
-        .border-b { border-bottom: 1px solid var(--border-color); }
-        .border-primary\/30 { border-color: rgba(59,130,246,0.3); }
-        .border-primary\/20 { border-color: rgba(59,130,246,0.2); }
-        .transition-colors { transition: background-color 0.15s, color 0.15s, border-color 0.15s; }
-        .transition-all { transition: all 0.15s; }
-        .overflow-hidden { overflow: hidden; }
-        .whitespace-nowrap { white-space: nowrap; }
-        .hover\:bg-gray-50:hover { background: var(--bg-main); }
-        .hover\:bg-primary:hover { background: var(--primary); }
-        .hover\:shadow-md:hover { box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06); }
-        .hover\:-translate-y-1:hover { transform: translateY(-1px); }
-
-        @media (min-width: 640px) {
-            .sm\:grid-cols-2 { grid-template-columns: repeat(2, 1fr); }
-            .sm\:grid-cols-3 { grid-template-columns: repeat(3, 1fr); }
-            .sm\:flex-row { flex-direction: row; }
-            .sm\:gap-4 { gap: 1rem; }
-            .sm\:gap-6 { gap: 1.5rem; }
-            .sm\:p-6 { padding: 1.5rem; }
-        }
-        @media (min-width: 768px) {
-            .md\:grid-cols-2 { grid-template-columns: repeat(2, 1fr); }
-            .md\:grid-cols-3 { grid-template-columns: repeat(3, 1fr); }
-            .md\:grid-cols-4 { grid-template-columns: repeat(4, 1fr); }
-            .md\:flex { display: flex; }
-            .md\:hidden { display: none; }
-        }
-        @media (min-width: 1024px) {
-            .lg\:ml-\[260px\] { margin-left: 260px; }
-            .lg\:p-6 { padding: 1.5rem; }
-            .lg\:px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
-            .lg\:hidden { display: none; }
-            .lg\:block { display: block; }
-        }
-        @media (max-width: 1023px) {
-            .lg\:hidden-mobile { display: block; }
+            /* ★ 关键：Liquid Glass 必须有"东西可透"。
+               背景是纯白的话，模糊后还是纯白，玻璃就完全看不出来。
+               这里放了几团明显的彩色光斑，侧边栏透过去才能看到颜色流动。 */
+            background-image:
+                radial-gradient(circle at 8% 6%,   rgba(99, 102, 241, 0.20) 0, rgba(99, 102, 241, 0.06) 22%, transparent 46%),
+                radial-gradient(circle at 92% 2%,  rgba(56, 189, 248, 0.17) 0, rgba(56, 189, 248, 0.05) 20%, transparent 42%),
+                radial-gradient(circle at 96% 46%, rgba(168, 85, 247, 0.14) 0, rgba(168, 85, 247, 0.04) 24%, transparent 48%),
+                radial-gradient(circle at 4% 78%,  rgba(34, 211, 238, 0.13) 0, rgba(34, 211, 238, 0.04) 22%, transparent 44%),
+                radial-gradient(circle at 78% 96%, rgba(244, 114, 182, 0.11) 0, rgba(244, 114, 182, 0.03) 20%, transparent 42%);
+                /* 右上：天蓝 */
+                radial-gradient(circle at 92% 2%,  rgba(56, 189, 248, 0.19) 0, rgba(56, 189, 248, 0.08) 20%, transparent 42%),
+                /* 右中：紫 */
+                radial-gradient(circle at 96% 46%, rgba(168, 85, 247, 0.16) 0, rgba(168, 85, 247, 0.06) 24%, transparent 48%),
+                /* 左下：青 */
+                radial-gradient(circle at 4% 78%,  rgba(34, 211, 238, 0.15) 0, rgba(34, 211, 238, 0.05) 22%, transparent 44%),
+                /* 右下：粉 */
+                radial-gradient(circle at 78% 96%, rgba(244, 114, 182, 0.13) 0, rgba(244, 114, 182, 0.05) 20%, transparent 42%),
+                /* 中间：一层极淡的暖白，避免整体偏冷 */
+                radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.55) 0, transparent 62%);
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            background-size: 100% 100%;
         }
 
-        .ad-topbar {
-            position: fixed; top: 0; left: 0; right: 0; height: 64px;
+        /* Glass morphism card */
+        /* ===== 卡片：实底白 + 细边框 + 克制阴影 =====
+           原来用 rgba(255,255,255,0.8) 半透明叠加，颜色会发灰发脏；
+           改成实底白，靠边框和阴影分层，干净很多。 */
+        .glass-card {
             background: #ffffff;
-            border-bottom: 1px solid var(--border-color);
-            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-            display: flex; align-items: center; padding: 0 1rem;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: var(--elev-1);
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .glass-card:hover {
+            box-shadow: var(--elev-2);
+            border-color: var(--line-strong);
+        }
+
+        .glass-card-hover {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .glass-card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--elev-3);
+        }
+
+        /* Sidebar */
+        /* ===== 侧边栏：液态玻璃 (Liquid Glass) ===== */
+        /* ============================================================
+           侧边栏：清晰玻璃（与前台完全一致）
+           ------------------------------------------------------------
+           不用模糊，背景清晰可见；玻璃感靠镜面高光 + 透镜边缘 + 噪点
+           ============================================================ */
+        .sidebar {
+            position: fixed;
+            isolation: isolate;
+            background: rgba(255, 255, 255, 0.38);
+            border-right: 1px solid rgba(255, 255, 255, 0.55);
+            box-shadow:
+                inset -2px 0 0 -0.5px rgba(255, 255, 255, 0.92),
+                inset -10px 0 18px -12px rgba(255, 255, 255, 0.75),
+                inset 0 3px 0 -1px rgba(255, 255, 255, 0.95),
+                inset 0 12px 20px -14px rgba(255, 255, 255, 0.65),
+                inset 2px 0 0 -1px rgba(255, 255, 255, 0.45),
+                inset 0 -28px 40px -30px rgba(255, 255, 255, 0.70),
+                1px 0 0 0 rgba(148, 163, 184, 0.20),
+                0 10px 40px -18px rgba(15, 23, 42, 0.22);
             z-index: 50;
         }
-        .ad-topbar-menu-btn {
-            width: 36px; height: 36px; border-radius: 8px;
-            display: flex; align-items: center; justify-content: center;
-            color: var(--text-secondary); background: transparent; border: none;
-            cursor: pointer; margin-right: 12px; transition: all 0.15s;
+
+        /* 折射层：光斑 + 色散 */
+        .sidebar::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse 90% 42% at 18% 8%,
+                    rgba(255, 255, 255, 0.62) 0%,
+                    rgba(255, 255, 255, 0.28) 28%,
+                    rgba(255, 255, 255, 0.08) 52%,
+                    rgba(255, 255, 255, 0) 72%),
+                radial-gradient(ellipse 60% 28% at 92% 0%,
+                    rgba(255, 255, 255, 0.35) 0%,
+                    rgba(255, 255, 255, 0.10) 40%,
+                    rgba(255, 255, 255, 0) 70%),
+                radial-gradient(ellipse 110% 45% at 100% 100%,
+                    rgba(96, 165, 250, 0.14) 0%,
+                    rgba(139, 92, 246, 0.07) 40%,
+                    rgba(255, 255, 255, 0) 74%),
+                linear-gradient(180deg,
+                    rgba(255, 255, 255, 0.16) 0%,
+                    rgba(255, 255, 255, 0.02) 26%,
+                    rgba(255, 255, 255, 0.00) 68%,
+                    rgba(255, 255, 255, 0.10) 100%);
         }
-        .ad-topbar-menu-btn:hover { background: var(--bg-main); color: var(--text-primary); }
-        .ad-topbar-logo {
-            font-size: 1.125rem; font-weight: 700; color: var(--text-primary);
-            text-decoration: none; display: flex; align-items: center; gap: 8px;
+
+        /* 镜面层：顶部强高光 + 右侧透镜亮边 */
+        .sidebar::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background:
+                linear-gradient(180deg,
+                    rgba(255, 255, 255, 0.85) 0%,
+                    rgba(255, 255, 255, 0.35) 1.5%,
+                    rgba(255, 255, 255, 0.08) 3%,
+                    rgba(255, 255, 255, 0) 5%),
+                linear-gradient(135deg,
+                    rgba(255, 255, 255, 0.30) 0%,
+                    rgba(255, 255, 255, 0.08) 12%,
+                    rgba(255, 255, 255, 0) 28%),
+                linear-gradient(90deg,
+                    rgba(255, 255, 255, 0) calc(100% - 3px),
+                    rgba(255, 255, 255, 0.70) calc(100% - 2px),
+                    rgba(255, 255, 255, 0.35) calc(100% - 1px),
+                    rgba(255, 255, 255, 0.12) 100%);
         }
-        .ad-topbar-logo:hover { color: var(--primary); }
-        .ad-topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
-        .ad-topbar-link {
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 8px 12px; border-radius: 8px;
-            color: var(--text-secondary); font-size: 0.875rem;
-            text-decoration: none; transition: all 0.15s;
+
+        /* 噪点纹理层 */
+        .sidebar-grain {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.35;
+            mix-blend-mode: overlay;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
         }
-        .ad-topbar-link:hover { background: var(--bg-main); color: var(--text-primary); }
-        .ad-topbar-avatar {
-            width: 32px; height: 32px; border-radius: 50%;
-            background: var(--primary-light); color: var(--primary);
-            display: flex; align-items: center; justify-content: center;
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 14px;
+            border-radius: 10px;
+            color: var(--text-secondary);
+            transition: all 0.2s ease;
+            cursor: pointer;
+            text-decoration: none;
         }
-        .ad-topbar-user {
-            display: flex; align-items: center; gap: 8px;
-            padding: 6px 10px; border-radius: 8px; cursor: pointer;
-            transition: all 0.15s; background: transparent; border: none;
+        /* 导航项 hover：一块凸起的小玻璃 */
+        .nav-item:hover {
+            background: rgba(255, 255, 255, 0.42);
+            color: var(--text-primary);
+            box-shadow:
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+                inset 0 -1px 0 0 rgba(255, 255, 255, 0.30),
+                0 1px 4px -1px rgba(15, 23, 42, 0.10);
+        }
+        /* 当前选中项：主色玻璃胶囊 + 左侧高亮条 */
+        .nav-item.active {
+            background: linear-gradient(135deg,
+                rgba(99, 102, 241, 0.20) 0%,
+                rgba(99, 102, 241, 0.08) 100%);
+            color: var(--active-text);
+            font-weight: 500;
+            box-shadow:
+                inset 3px 0 0 0 var(--primary),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
+                inset 0 -1px 0 0 rgba(99, 102, 241, 0.12),
+                0 2px 8px -3px rgba(99, 102, 241, 0.26);
+        }
+        .nav-item.active .nav-icon {
+            color: var(--active-text);
+        }
+        .nav-icon {
+            width: 20px;
+            text-align: center;
+            margin-right: 12px;
+            font-size: 14px;
+            transition: color 0.2s ease;
+        }
+
+        /* Submenu */
+        .submenu {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        .submenu.open {
+            max-height: 200px;
+        }
+        .submenu-item {
+            padding: 8px 14px 8px 46px;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 13px;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            display: block;
+        }
+        .submenu-item:hover {
+            background: var(--hover-bg);
             color: var(--text-primary);
         }
-        .ad-topbar-user:hover { background: var(--bg-main); }
-
-        /* 面包屑 */
-        .ad-breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-        .ad-breadcrumb a { color: var(--text-secondary); text-decoration: none; }
-        .ad-breadcrumb a:hover { color: var(--primary); }
-        .ad-breadcrumb .current { color: var(--text-primary); font-weight: 500; }
-        .ad-breadcrumb .sep { color: #d1d5db; margin: 0 4px; }
-
-        .ad-sidebar-overlay {
-            position: fixed; inset: 0; background: rgba(15,23,42,0.25);
-            z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+        .submenu-item.active {
+            background: var(--active-bg);
+            color: var(--active-text);
+            font-weight: 500;
         }
-        .ad-sidebar-overlay.open { opacity: 1; pointer-events: auto; }
-        .ad-sidebar {
-            position: fixed; top: 0; left: -260px; width: 260px; height: 100vh;
-            background: #ffffff;
-            border-right: 1px solid var(--border-color);
-            box-shadow: 4px 0 12px -4px rgba(0,0,0,0.06);
-            z-index: 70; display: flex; flex-direction: column;
-            transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+        /* Header：与侧边栏同一套玻璃语言 */
+        .top-header {
+            background: rgba(255, 255, 255, 0.86);
+            border-bottom: 1px solid var(--line);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+        }
+
+        /* Dropdown */
+        .dropdown-menu {
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+
+        /* Mobile sidebar overlay */
+        #sidebar-overlay {
+            opacity: 0;
+            /* 与侧边栏同一时长和曲线，避免两者不同步 */
+            transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+            will-change: opacity;
+        }
+        #sidebar-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Sidebar collapse transition */
+        #sidebar {
+            /* 带一点回弹的缓动，收尾更自然。
+               background 也纳入过渡，避免任何背景变化出现硬切 */
+            transition:
+                transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+            /* 注意：这里不要写 transform: translateZ(0) 或 backface-visibility。
+               它们会强制创建合成层，而 backdrop-filter 在合成层切换瞬间
+               会重新采样背景，表现就是"闪一下"。
+               需要 GPU 加速时由 JS 在动画期间临时加 will-change。 */
+            /* 侧边栏整体可滚动：flex 列布局 + 内部 nav 撑开 */
+            overflow-x: hidden;
             overflow-y: auto;
+            overflow-y: overlay;
+            scrollbar-gutter: stable;
+            /* 关键：让 flex 子项可以收缩，否则 nav 撑不下时不会滚动 */
+            min-height: 0;
         }
-        .ad-sidebar.open { left: 0; }
-        .ad-sidebar-header {
-            padding: 20px; border-bottom: 1px solid var(--border-color);
-            display: flex; align-items: center; gap: 10px;
+        /* 侧边栏内部导航区：独立滚动 */
+        #sidebar nav {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
         }
-        .ad-sidebar-logo-icon {
-            width: 36px; height: 36px; border-radius: 10px;
-            background: var(--primary-light); color: var(--primary);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 16px; flex-shrink: 0;
+        /* 滚动条样式：细一点，不抢眼 */
+        #sidebar::-webkit-scrollbar,
+        #sidebar nav::-webkit-scrollbar {
+            width: 4px;
         }
-        .ad-sidebar-name { font-size: 14px; font-weight: 600; color: var(--text-primary); }
-        .ad-sidebar-sub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
-        .ad-sidebar-section { padding: 12px; }
-        .ad-sidebar-title {
-            font-size: 11px; font-weight: 600; color: var(--text-secondary);
-            text-transform: uppercase; letter-spacing: 0.06em;
-            padding: 4px 12px 8px; opacity: 0.7;
+        #sidebar::-webkit-scrollbar-thumb,
+        #sidebar nav::-webkit-scrollbar-thumb {
+            background: rgba(148,163,184,0.35);
+            border-radius: 2px;
         }
-        .ad-sidebar-link {
-            display: flex; align-items: center; gap: 12px;
-            padding: 10px 12px; border-radius: 8px;
-            color: var(--text-secondary); font-size: 14px; font-weight: 500;
-            text-decoration: none; transition: all 0.15s;
+        #sidebar::-webkit-scrollbar-thumb:hover,
+        #sidebar nav::-webkit-scrollbar-thumb:hover {
+            background: rgba(148,163,184,0.55);
         }
-        .ad-sidebar-link i { width: 18px; text-align: center; font-size: 14px; }
-        .ad-sidebar-link:hover { background: var(--bg-main); color: var(--text-primary); }
-        .ad-sidebar-link.active { background: var(--primary-light); color: var(--primary); }
-        .ad-sidebar-link.active i { color: var(--primary); }
-        .ad-sidebar-footer { margin-top: auto; padding: 16px; border-top: 1px solid var(--border-color); }
-        .ad-sidebar-footer a {
-            display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-            border-radius: 8px; color: var(--danger); font-size: 14px; font-weight: 500;
-            text-decoration: none; transition: all 0.15s;
-        }
-        .ad-sidebar-footer a:hover { background: #fef2f2; }
-
-        .ad-main { padding-top: 80px; min-height: 100vh; }
-        .ad-content { max-width: 1400px; margin: 0 auto; padding: 24px 1rem 48px; }
-
-        /* PC端：侧边栏常驻 */
-        @media (min-width: 1024px) {
-            .ad-sidebar { left: 0; box-shadow: none; }
-            .ad-sidebar-overlay { display: none; }
-            .ad-topbar { left: 260px; }
-            .ad-main { padding-top: 80px; padding-left: 260px; }
+        #sidebar::-webkit-scrollbar-track,
+        #sidebar nav::-webkit-scrollbar-track {
+            background: transparent;
         }
 
-        .ad-card {
-            background: #fff;
+        /* 动画期间：不关闭模糊，也不改任何颜色。
+           之前关掉 backdrop-filter 会让侧边栏从"磨砂玻璃"瞬间变成
+           "完全透明"，背后的内容一下子清晰可见，视觉上就是闪一下。
+           现在动画时模糊保持开启，只是跟着一起移动（真实玻璃也是这样）。 */
+        #sidebar.is-animating {
+            /* 保留模糊，什么都不改 */
+        }
+        /* logo 区：完全透明，让 Liquid Glass 透上来；
+           只用一条极细的亮线做视觉分隔 */
+        .sidebar-logo-area {
+            background: transparent;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 1px 0 0 rgba(148, 163, 184, 0.10);
+        }
+
+        #sidebar.collapsed {
+            width: 72px !important;
+        }
+        #sidebar.collapsed .nav-label,
+        #sidebar.collapsed .site-name-text,
+        #sidebar.collapsed .submenu-toggle,
+        #sidebar.collapsed .sidebar-footer-info,
+        #sidebar.collapsed .nav-section-title,
+        #sidebar.collapsed .submenu {
+            display: none !important;
+        }
+        #sidebar.collapsed .nav-item {
+            justify-content: center;
+            padding: 12px;
+        }
+        #sidebar.collapsed .nav-icon {
+            margin-right: 0;
+            width: 20px;
+            font-size: 16px;
+        }
+        #sidebar.collapsed .site-logo {
+            margin-right: 0;
+        }
+        #sidebar.collapsed .sidebar-logo-area {
+            justify-content: center;
+            padding-left: 0;
+            padding-right: 0;
+        }
+        #sidebar.collapsed .sidebar-logo-area .collapse-btn {
+            display: flex !important;
+        }
+        #sidebar.collapsed .sidebar-logo-area .site-name-text {
+            display: none !important;
+        }
+        #sidebar.collapsed .sidebar-footer-info {
+            display: none !important;
+        }
+        #sidebar.collapsed .sidebar-footer {
+            justify-content: center;
+        }
+        /* Collapsed sidebar tooltip */
+        #sidebar.collapsed .nav-item {
+            position: relative;
+        }
+        #sidebar.collapsed .nav-item:hover::after {
+            content: attr(data-title);
+            position: absolute;
+            left: 100%;
+            top: 50%;
+            transform: translateY(-50%);
+            margin-left: 8px;
+            padding: 4px 12px;
+            background: var(--text-primary);
+            color: var(--bg-primary);
+            font-size: 12px;
+            border-radius: 6px;
+            white-space: nowrap;
+            z-index: 100;
+            pointer-events: none;
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* Main content transition */
+        #main-content {
+            transition: margin-left 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Theme toggle button */
+        .theme-toggle {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: var(--text-secondary);
+            background: transparent;
             border: 1px solid var(--border-color);
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
         }
-        .ad-card-header {
-            padding: 16px 20px; border-bottom: 1px solid var(--border-color);
-            display: flex; align-items: center; gap: 10px;
+        .theme-toggle:hover {
+            background: var(--hover-bg);
+            color: var(--primary);
         }
-        .ad-card-header h3 { font-size: 15px; font-weight: 600; color: var(--text-primary); }
-        .ad-card-header-icon {
-            width: 32px; height: 32px; border-radius: 8px;
-            background: var(--primary-light); color: var(--primary);
-            display: flex; align-items: center; justify-content: center; font-size: 14px;
-        }
-        .ad-card-body { padding: 20px; }
 
-        .ad-stat-card {
-            background: #fff;
-            border: 1px solid var(--border-color);
-            border-radius: 12px; padding: 20px;
-            display: flex; align-items: center; gap: 16px;
-            transition: all 0.2s;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        /* Breadcrumb */
+        .breadcrumb-item {
+            color: var(--text-secondary);
+            font-size: 13px;
         }
-        .ad-stat-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); transform: translateY(-1px); }
-        .ad-stat-icon {
-            width: 48px; height: 48px; border-radius: 12px;
-            display: flex; align-items: center; justify-content: center; font-size: 20px;
+        .breadcrumb-item.active {
+            color: var(--text-primary);
+            font-weight: 500;
         }
-        .ad-stat-value { font-size: 24px; font-weight: 700; color: var(--text-primary); line-height: 1; }
-        .ad-stat-label { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+        .breadcrumb-separator {
+            color: var(--text-secondary);
+            opacity: 0.5;
+            margin: 0 6px;
+        }
 
-        .ad-btn {
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 500;
-            border: none; cursor: pointer; transition: all 0.15s;
-            text-decoration: none; line-height: 1.25;
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
         }
-        .ad-btn-primary { background: var(--primary); color: #fff; box-shadow: 0 1px 2px rgba(59,130,246,0.3); }
-        .ad-btn-primary:hover { background: var(--primary-dark); box-shadow: 0 4px 8px rgba(59,130,246,0.3); transform: translateY(-1px); }
-        .ad-btn-secondary { background: var(--bg-main); color: var(--text-primary); border: 1px solid #e5e7eb; }
-        .ad-btn-secondary:hover { background: #e5e7eb; }
-        .ad-btn-danger { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-        .ad-btn-danger:hover { background: #fee2e2; }
-        .ad-btn-success { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
-        .ad-btn-success:hover { background: #d1fae5; }
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease forwards;
+        }
 
-        .ad-input, .ad-select, .ad-textarea {
-            width: 100%; padding: 10px 14px;
-            border: 1px solid #e5e7eb; border-radius: 8px;
-            font-size: 14px; color: var(--text-primary); background: #fff;
-            transition: all 0.15s; outline: none;
+        /* Table styles */
+        .data-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
         }
-        .ad-input:focus, .ad-select:focus, .ad-textarea:focus {
-            border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
-        }
-        .ad-label { display: block; font-size: 13px; font-weight: 500; color: var(--text-primary); margin-bottom: 6px; }
-
-        .ad-badge {
-            display: inline-flex; align-items: center; gap: 4px;
-            padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500;
-        }
-        .ad-badge-success { background: #ecfdf5; color: #059669; }
-        .ad-badge-danger { background: #fef2f2; color: #dc2626; }
-        .ad-badge-warning { background: #fffbeb; color: #d97706; }
-        .ad-badge-info { background: var(--primary-light); color: #2563eb; }
-        .ad-badge-secondary { background: var(--bg-main); color: #4b5563; }
-        .ad-badge-purple { background: #faf5ff; color: #3b82f6; }
-
-        .ad-alert {
-            display: flex; align-items: flex-start; gap: 10px;
-            padding: 12px 16px; border-radius: 8px; font-size: 14px;
-            margin-bottom: 16px; border: 1px solid transparent;
-        }
-        .ad-alert-success { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
-        .ad-alert-error { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
-        .ad-alert-info { background: var(--primary-light); color: #2563eb; border-color: #bfdbfe; }
-        .ad-alert-warning { background: #fffbeb; color: #d97706; border-color: #fde68a; }
-
-        .ad-table-wrap {
-            background: #fff;
-            border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden;
-        }
-        .ad-table { width: 100%; border-collapse: separate; border-spacing: 0; }
-        .ad-table th {
-            background: var(--bg-main); color: var(--text-secondary);
-            font-weight: 600; text-align: left; padding: 12px 16px;
+        .data-table th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            text-align: left;
+            padding: 12px 16px;
             border-bottom: 1px solid var(--border-color);
-            font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
+            color: var(--text-secondary);
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
         }
-        .ad-table td {
-            padding: 14px 16px; border-bottom: 1px solid var(--border-color);
-            color: var(--text-primary); font-size: 14px; background: transparent;
-            vertical-align: top;
+        .data-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-primary);
+            font-size: 14px;
         }
-        .ad-table tr:hover td { background: var(--bg-main); }
-        .ad-table tr:last-child td { border-bottom: none; }
-
-        .ad-empty {
-            text-align: center; padding: 48px 24px; color: var(--text-secondary);
+        .data-table tr:hover td {
+            background: var(--hover-bg);
         }
-        .ad-empty-icon {
-            width: 64px; height: 64px; border-radius: 16px;
-            background: var(--bg-main); display: flex; align-items: center; justify-content: center;
-            margin: 0 auto 16px; font-size: 24px; color: #9ca3af;
-        }
-
-        .ad-banner {
-            background: linear-gradient(135deg, #3b82f6, #60a5fa, #93c5fd);
-            border-radius: 16px; padding: 24px 28px; color: #fff;
-            box-shadow: 0 8px 24px -8px rgba(59,130,246,0.30);
-        }
-        .ad-banner::before { content: none; }
-        .ad-banner::after { content: none; }
-        .ad-banner h2 { font-size: 20px; font-weight: 700; position: relative; z-index: 2; }
-        .ad-banner p { font-size: 13px; opacity: 0.85; margin-top: 4px; position: relative; z-index: 2; }
-
-        .ad-modal-overlay {
-            position: fixed; inset: 0; background: rgba(15,23,42,0.3);
-            z-index: 200; display: flex; align-items: center; justify-content: center;
-            padding: 16px;
-        }
-        .ad-modal-box {
-            background: #fff;
-            border-radius: 16px; width: 100%; max-width: 480px;
-            padding: 24px;
-            box-shadow: 0 24px 48px -12px rgba(0,0,0,0.18);
+        .data-table tr:last-child td {
+            border-bottom: none;
         }
 
-        .ad-dropdown {
-            position: absolute; right: 0; top: 100%;
-            margin-top: 8px; background: #fff; border: 1px solid var(--border-color);
-            border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
-            min-width: 200px; z-index: 100; overflow: hidden;
+        /* Button styles */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            border: none;
         }
-        .ad-dropdown-item {
-            display: flex; align-items: center; gap: 10px;
-            padding: 10px 14px; color: var(--text-primary); font-size: 14px;
-            text-decoration: none; transition: all 0.15s;
+        .btn-primary {
+            background: var(--primary);
+            color: white;
         }
-        .ad-dropdown-item:hover { background: var(--bg-main); }
-        .ad-dropdown-item.danger { color: var(--danger); }
-        .ad-dropdown-item.danger:hover { background: #fef2f2; }
-        .ad-dropdown-divider { height: 1px; background: var(--border-color); }
+        .btn-primary:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(99,102,241,0.3);
+        }
+        .btn-secondary {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+        .btn-secondary:hover {
+            background: var(--hover-bg);
+        }
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #dc2626;
+        }
 
-        /* 移动端只显示菜单按钮 */
-        @media (max-width: 1023px) {
-            .ad-breadcrumb { display: none; }
+        /* Input styles */
+        .form-input {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 14px;
+            transition: all 0.2s ease;
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
         }
 
-        /* 兼容垫片：旧版 glass-card/stat-card/badge/card-icon/animate-fade-in/max-w-7xl 等类名，让后台各页面样式不破坏 */
-        /* 旧版"玻璃拟态"统一改为白底卡片 */
-        .glass-card, .glass-card-hover, .glass, .stat-card {
-            background: #fff !important;
-            border: 1px solid var(--border-color, #f3f4f6) !important;
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-        }
-        .glass-card-hover:hover, .stat-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); transform: translateY(-1px); transition: all 0.2s; }
-        /* stat-card 内部彩色球（保持原 ::after 设计） */
-        .stat-card.api::after, .stat-card.calls::after, .stat-card.users::after, .stat-card.feedback::after {
-            content: ''; position: absolute; top: 0; right: 0;
-            width: 120px; height: 120px; border-radius: 50%;
-            opacity: 0.08; transform: translate(30%, -30%);
-            z-index: 0; pointer-events: none;
-        }
-        .stat-card.api::after { background: var(--primary, #3b82f6); }
-        .stat-card.calls::after { background: #10b981; }
-        .stat-card.users::after { background: #f59e0b; }
-        .stat-card.feedback::after { background: #ef4444; }
-
+        /* Badge styles */
         .badge {
-            display: inline-flex; align-items: center; gap: 4px;
-            padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; line-height: 1.4;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
         }
-        .badge-success { background: #ecfdf5; color: #059669; }
-        .badge-danger { background: #fef2f2; color: #dc2626; }
-        .badge-warning { background: #fffbeb; color: #d97706; }
-        .badge-info { background: var(--primary-light, #eff6ff); color: #2563eb; }
-        .badge-secondary { background: #f3f4f6; color: #4b5563; }
-        .badge-purple { background: #faf5ff; color: #3b82f6; }
+        .badge-success {
+            background: rgba(16,185,129,0.1);
+            color: #10b981;
+        }
+        .badge-warning {
+            background: rgba(245,158,11,0.1);
+            color: #f59e0b;
+        }
+        .badge-danger {
+            background: rgba(239,68,68,0.1);
+            color: #ef4444;
+        }
+        .badge-info {
+            background: rgba(99,102,241,0.1);
+            color: var(--primary);
+        }
+        .badge-secondary {
+            background: rgba(107,114,128,0.1);
+            color: #6b7280;
+        }
+        .badge-purple {
+            background: rgba(168,85,247,0.1);
+            color: #a855f7;
+        }
 
-        .card-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--primary-light, #eff6ff); color: var(--primary, #3b82f6); display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
-
-        .animate-fade-in { animation: ad-fadeIn 0.4s ease-out; }
-        @keyframes ad-fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-
-        /* 旧版 container / 布局 */
-        .max-w-7xl { max-width: 80rem; margin-left: auto; margin-right: auto; }
-        .max-w-6xl { max-width: 72rem; margin-left: auto; margin-right: auto; }
-
-        /* 旧版紫色渐变全部统一改成首页蓝 */
-        [style*="linear-gradient(135deg, #3b82f6"] { background: linear-gradient(135deg, #3b82f6, #60a5fa, #93c5fd) !important; }
+        /* Mobile responsive */
+        @media (max-width: 1023px) {
+            #sidebar {
+                transform: translateX(-100%);
+                width: 280px !important;
+                /* 移动端同样不模糊，底色略高保证小屏文字可读 */
+                background: rgba(255, 255, 255, 0.44);
+                /* 移动端镜面感加强：更粗的亮边 + 更强的内部辉光 */
+                box-shadow:
+                    inset -2.5px 0 0 -0.5px rgba(255, 255, 255, 0.95),
+                    inset -12px 0 22px -14px rgba(255, 255, 255, 0.80),
+                    inset 0 3.5px 0 -1px rgba(255, 255, 255, 0.98),
+                    inset 0 14px 24px -16px rgba(255, 255, 255, 0.70),
+                    inset 2px 0 0 -1px rgba(255, 255, 255, 0.50),
+                    inset 0 -32px 46px -34px rgba(255, 255, 255, 0.75),
+                    1px 0 0 0 rgba(148, 163, 184, 0.22),
+                    0 0 30px -14px rgba(15, 23, 42, 0.26);
+            }
+            /* 移动端动画期：不再需要补实底，模糊全程保持 */
+            #sidebar.mobile-open {
+                transform: translateX(0);
+            }
+            #main-content {
+                margin-left: 0 !important;
+            }
+        }
     </style>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+    <script>
+        // 主题：固定日间模式，不提供切换
+
+        // Sidebar toggle
+        let sidebarCollapsed = localStorage.getItem('sidebar-collapsed') === 'true';
+
+        // 动画期间临时启用 GPU 加速，结束后移除。
+        // 注意：不能常驻 will-change，否则和 backdrop-filter 一起
+        // 在部分安卓浏览器上会闪烁。
+        let sidebarAnimTimer = null;
+        function markSidebarAnimating(sidebar) {
+            sidebar.style.willChange = 'transform';
+            clearTimeout(sidebarAnimTimer);
+            sidebarAnimTimer = setTimeout(function () {
+                sidebar.style.willChange = 'auto';
+            }, 460);
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            const mainContent = document.getElementById('main-content');
+
+            markSidebarAnimating(sidebar);
+
+            if (window.innerWidth < 1024) {
+                // Mobile: slide in/out
+                sidebar.classList.toggle('mobile-open');
+                overlay.classList.toggle('active');
+                document.body.style.overflow = sidebar.classList.contains('mobile-open') ? 'hidden' : '';
+            } else {
+                // Desktop: collapse/expand
+                sidebarCollapsed = !sidebarCollapsed;
+                localStorage.setItem('sidebar-collapsed', sidebarCollapsed);
+                sidebar.classList.toggle('collapsed', sidebarCollapsed);
+                mainContent.style.marginLeft = sidebarCollapsed ? '72px' : '260px';
+            }
+        }
+
+        function closeMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            markSidebarAnimating(sidebar);
+            sidebar.classList.remove('mobile-open');
+            overlay.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // Submenu toggle
+        function toggleSubmenu(id) {
+            const submenu = document.getElementById('submenu-' + id);
+            const arrow = document.getElementById('arrow-' + id);
+            if (submenu) {
+                submenu.classList.toggle('open');
+                if (arrow) {
+                    arrow.style.transform = submenu.classList.contains('open') ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+            }
+        }
+
+        // User dropdown
+        function toggleUserDropdown() {
+            const dropdown = document.getElementById('user-dropdown');
+            dropdown.classList.toggle('hidden');
+        }
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(e) {
+            const dropdown = document.getElementById('user-dropdown');
+            const trigger = document.getElementById('user-dropdown-trigger');
+            if (dropdown && trigger && !trigger.contains(e.target) && !dropdown.contains(e.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        // Initialize sidebar state on load
+        document.addEventListener('DOMContentLoaded', function() {
+            const sidebar = document.getElementById('sidebar');
+            const mainContent = document.getElementById('main-content');
+            if (window.innerWidth >= 1024 && sidebarCollapsed) {
+                sidebar.classList.add('collapsed');
+                mainContent.style.marginLeft = '72px';
+            }
+        });
+
+        // Escape key to close mobile sidebar
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeMobileSidebar();
+            }
+        });
+    </script>
 </head>
-<body>
-    <header class="ad-topbar">
-        <button class="ad-topbar-menu-btn" onclick="toggleAdSidebar()" aria-label="菜单">
-            <i class="fas fa-bars"></i>
-        </button>
-        <a href="index.php" class="ad-topbar-logo">
-            <i class="fas fa-cube text-primary"></i>
-            <?php echo htmlspecialchars($config['site_name']); ?>
-        </a>
-        <div class="ad-breadcrumb lg:hidden-mobile" style="margin-left: 24px;">
-            <a href="index.php">首页</a>
-            <span class="sep">/</span>
-            <span class="current"><?php echo $page_title; ?></span>
-        </div>
-        <div class="ad-topbar-right">
-            <a href="../index.php" target="_blank" class="ad-topbar-link" title="前台首页">
-                <i class="fas fa-external-link-alt"></i>
-                <span class="md:hidden">前台首页</span>
-            </a>
-            <div class="relative">
-                <button id="adUserBtn" onclick="toggleAdUserMenu()" class="ad-topbar-user">
-                    <div class="ad-topbar-avatar"><i class="fas fa-user text-sm"></i></div>
-                    <span class="md:hidden text-sm font-medium"><?php echo htmlspecialchars($_SESSION['admin_username'] ?? '管理员'); ?></span>
-                    <i class="fas fa-chevron-down text-xs" style="color: var(--text-secondary);"></i>
-                </button>
-                <div id="adUserMenu" class="ad-dropdown hidden">
-                    <div style="padding: 12px 14px; border-bottom: 1px solid var(--border-color);">
-                        <div style="font-size: 14px; font-weight: 600; color: var(--text-primary);"><?php echo htmlspecialchars($_SESSION['admin_username'] ?? '管理员'); ?></div>
-                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">管理员账户</div>
-                    </div>
-                    <a href="password.php" class="ad-dropdown-item">
-                        <i class="fas fa-lock text-xs" style="color: var(--text-secondary); width: 16px; text-align: center;"></i>修改密码
-                    </a>
-                    <a href="logout.php" class="ad-dropdown-item danger">
-                        <i class="fas fa-sign-out-alt text-xs" style="width: 16px; text-align: center;"></i>退出登录
-                    </a>
-                </div>
-            </div>
-        </div>
-    </header>
+<body class="min-h-screen">
+    <!-- Mobile overlay -->
+    <div id="sidebar-overlay" onclick="closeMobileSidebar()" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 lg:hidden"></div>
 
-    <div id="adSidebarOverlay" class="ad-sidebar-overlay" onclick="closeAdSidebar()"></div>
-
-    <aside id="adSidebar" class="ad-sidebar">
-        <div class="ad-sidebar-header">
-            <div class="ad-sidebar-logo-icon"><i class="fas fa-cube"></i></div>
-            <div class="min-w-0">
-                <div class="ad-sidebar-name truncate"><?php echo htmlspecialchars($config['site_name']); ?></div>
-                <div class="ad-sidebar-sub">后台管理系统</div>
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar fixed top-0 left-0 h-full z-50 flex flex-col" style="width: 260px;">
+        <!-- 噪点纹理层（Liquid Glass 的材质感） -->
+        <div class="sidebar-grain"></div>
+        <!-- Logo -->
+        <div class="sidebar-logo-area flex items-center px-5 py-5 border-b" style="border-color: var(--border-color);">
+            <div class="site-logo w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background: var(--primary-light);">
+                <i class="fas fa-cube text-lg" style="color: var(--primary);"></i>
             </div>
+            <div class="site-name-text ml-3 overflow-hidden whitespace-nowrap">
+                <p class="font-semibold text-sm" style="color: var(--text-primary);"><?php echo htmlspecialchars($config['site_name']); ?></p>
+                <p class="text-xs" style="color: var(--text-secondary);">后台管理系统</p>
+            </div>
+            <button onclick="toggleSidebar()" class="collapse-btn ml-auto hidden items-center justify-center w-7 h-7 rounded-lg hover:bg-black/5 transition-colors" style="color: var(--text-secondary);">
+                <i class="fas fa-chevron-right text-xs"></i>
+            </button>
+            <button onclick="toggleSidebar()" class="submenu-toggle ml-auto flex items-center justify-center w-7 h-7 rounded-lg hover:bg-black/5 transition-colors" style="color: var(--text-secondary);">
+                <i class="fas fa-chevron-left text-xs"></i>
+            </button>
         </div>
-        <nav class="ad-sidebar-section" style="flex: 1;">
-            <div class="ad-sidebar-title">管理菜单</div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 overflow-y-auto px-3 py-4">
+            <p class="nav-section-title text-xs font-semibold uppercase tracking-wider mb-3 px-3" style="color: var(--text-secondary); opacity: 0.7;">管理菜单</p>
             <ul class="space-y-1">
                 <?php foreach ($nav_items as $item): ?>
                 <li>
-                    <a href="<?php echo $item['href']; ?>" class="ad-sidebar-link <?php echo isNavActive($item, $current_page) ? 'active' : ''; ?>" data-title="<?php echo $item['label']; ?>">
-                        <i class="fas <?php echo $item['icon']; ?>"></i>
-                        <span class="flex-1"><?php echo $item['label']; ?></span>
+                    <?php if (isset($item['children'])): ?>
+                    <div class="nav-item <?php echo isNavActive($item, $current_page) ? 'active' : ''; ?>" onclick="toggleSubmenu('<?php echo $item['id']; ?>')">
+                        <i class="fas <?php echo $item['icon']; ?> nav-icon"></i>
+                        <span class="nav-label flex-1"><?php echo $item['label']; ?></span>
+                        <i id="arrow-<?php echo $item['id']; ?>" class="fas fa-chevron-down text-xs submenu-toggle transition-transform duration-200 <?php echo isNavActive($item, $current_page) ? 'rotate-180' : ''; ?>" style="color: var(--text-secondary);"></i>
+                    </div>
+                    <div id="submenu-<?php echo $item['id']; ?>" class="submenu <?php echo isNavActive($item, $current_page) ? 'open' : ''; ?> mt-1 space-y-0.5">
+                        <?php foreach ($item['children'] as $child): ?>
+                        <a href="<?php echo $child['href']; ?>" class="submenu-item <?php echo in_array($current_page, $child['pages']) ? 'active' : ''; ?>">
+                            <?php echo $child['label']; ?>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php else: ?>
+                    <a href="<?php echo $item['href']; ?>" class="nav-item <?php echo isNavActive($item, $current_page) ? 'active' : ''; ?>" data-title="<?php echo $item['label']; ?>">
+                        <i class="fas <?php echo $item['icon']; ?> nav-icon"></i>
+                        <span class="nav-label"><?php echo $item['label']; ?></span>
                         <?php if (isNavActive($item, $current_page)): ?>
-                        <span style="width: 6px; height: 6px; border-radius: 50%; background: var(--primary); flex-shrink: 0;"></span>
+                        <span class="ml-auto w-1.5 h-1.5 rounded-full flex-shrink-0" style="background: var(--primary);"></span>
                         <?php endif; ?>
                     </a>
+                    <?php endif; ?>
                 </li>
                 <?php endforeach; ?>
             </ul>
+
+            <div class="my-4 border-t" style="border-color: var(--border-color);"></div>
+
+            <p class="nav-section-title text-xs font-semibold uppercase tracking-wider mb-3 px-3" style="color: var(--text-secondary); opacity: 0.7;">快捷链接</p>
+            <ul class="space-y-1">
+                <li>
+                    <a href="../index.php" target="_blank" class="nav-item" data-title="前台首页">
+                        <i class="fas fa-home nav-icon"></i>
+                        <span class="nav-label">前台首页</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="password.php" class="nav-item <?php echo $current_page == 'password.php' ? 'active' : ''; ?>" data-title="修改密码">
+                        <i class="fas fa-lock nav-icon"></i>
+                        <span class="nav-label">修改密码</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="logout.php" class="nav-item" data-title="退出登录" style="color: #ef4444;">
+                        <i class="fas fa-sign-out-alt nav-icon" style="color: #ef4444;"></i>
+                        <span class="nav-label">退出登录</span>
+                    </a>
+                </li>
+            </ul>
         </nav>
-        <div class="ad-sidebar-footer">
-            <a href="../index.php" target="_blank"><i class="fas fa-home" style="width:18px;text-align:center"></i>前台首页</a>
-            <a href="logout.php"><i class="fas fa-sign-out-alt" style="width:18px;text-align:center"></i>退出登录</a>
+
+        <!-- Footer -->
+        <div class="sidebar-footer border-t" style="border-color: var(--border-color);">
+            <div class="sidebar-footer-info px-5 py-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style="background: var(--primary-light);">
+                    <i class="fas fa-user text-sm" style="color: var(--primary);"></i>
+                </div>
+                <div class="overflow-hidden">
+                    <p class="text-sm font-medium truncate" style="color: var(--text-primary);"><?php echo $_SESSION['admin_username']; ?></p>
+                    <p class="text-xs" style="color: var(--text-secondary);">管理员</p>
+                </div>
+            </div>
+            </div>
         </div>
     </aside>
 
-    <main class="ad-main">
-        <div class="ad-content">
+    <!-- Main wrapper -->
+    <div id="main-content" class="min-h-screen lg:ml-[260px]">
+        <!-- Top Header -->
+        <header class="top-header sticky top-0 z-30 h-16">
+            <div class="h-full flex items-center justify-between px-4 lg:px-6">
+                <!-- Left: Hamburger + Breadcrumb -->
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="flex items-center justify-center w-9 h-9 rounded-lg hover:bg-black/5 transition-colors" style="color: var(--text-secondary);">
+                        <i class="fas fa-bars text-lg"></i>
+                    </button>
+
+                    <!-- Breadcrumb -->
+                    <nav class="hidden md:flex items-center">
+                        <a href="index.php" class="breadcrumb-item hover:text-primary transition-colors">首页</a>
+                        <span class="breadcrumb-separator">/</span>
+                        <?php
+                        $page_names = [
+                            'index.php' => '控制台',
+                            'api_manage.php' => 'API管理',
+                            'api_edit.php' => 'API编辑',
+                            'user_manage.php' => '用户管理',
+                            'key_manage.php' => 'API KEY',
+                            'link_manage.php' => '友链管理',
+                            'link_edit.php' => '友链编辑',
+                            'sponsor_manage.php' => '赞助管理',
+                            'sponsor_edit.php' => '赞助编辑',
+                            'feedback_manage.php' => '反馈管理',
+                            'black.php' => 'IP黑名单',
+                            'black_edit.php' => '黑名单编辑',
+                            'api_call_log.php' => '调用记录',
+                            'setting.php' => '系统设置',
+                            'password.php' => '修改密码',
+                        ];
+                        $current_name = $page_names[$current_page] ?? '管理';
+                        ?>
+                        <span class="breadcrumb-item active"><?php echo $current_name; ?></span>
+                    </nav>
+                </div>
+
+                <!-- 右侧：用户菜单（主题跟随系统，不再提供手动切换） -->
+                <div class="flex items-center gap-2">
+
+                    <!-- User Dropdown -->
+                    <div class="relative">
+                        <button id="user-dropdown-trigger" onclick="toggleUserDropdown()" class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-black/5 transition-colors">
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center" style="background: var(--primary-light);">
+                                <i class="fas fa-user text-sm" style="color: var(--primary);"></i>
+                            </div>
+                            <span class="hidden md:block text-sm font-medium" style="color: var(--text-primary);"><?php echo $_SESSION['admin_username']; ?></span>
+                            <i class="fas fa-chevron-down text-xs hidden md:block" style="color: var(--text-secondary);"></i>
+                        </button>
+
+                        <div id="user-dropdown" class="dropdown-menu hidden absolute right-0 top-full mt-2 w-48 rounded-xl overflow-hidden z-50">
+                            <div class="p-2">
+                                <div class="px-3 py-2 mb-1 border-b" style="border-color: var(--border-color);">
+                                    <p class="text-sm font-medium" style="color: var(--text-primary);"><?php echo $_SESSION['admin_username']; ?></p>
+                                    <p class="text-xs" style="color: var(--text-secondary);">管理员账户</p>
+                                </div>
+                                <a href="password.php" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors hover:bg-black/5" style="color: var(--text-primary);">
+                                    <i class="fas fa-lock text-xs w-4 text-center" style="color: var(--text-secondary);"></i>
+                                    修改密码
+                                </a>
+                                <a href="logout.php" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors hover:bg-red-50" style="color: #ef4444;">
+                                    <i class="fas fa-sign-out-alt text-xs w-4 text-center"></i>
+                                    退出登录
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="p-4 lg:p-6">

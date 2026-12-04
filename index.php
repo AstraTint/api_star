@@ -5,20 +5,24 @@ ini_set('display_startup_errors', 1);
 
 $install_flag = 'install.lock';
 
+// 如果存在 install.php 且不存在 install.lock，自动跳转到安装
 if (!file_exists($install_flag)) {
     header('Location: install.php');
     exit;
 }
 
+// 直接加载你已经有的配置文件（统一读取）
 require_once 'config.php';
 
 include 'header.php';
 
+// 始终加载全部接口
 $api_list = getAllApi();
 $view_notice = true;
 ?>
 
 <div class="mb-8">
+    <!-- 网站名称 -->
     <div class="bg-gradient-to-r from-primary/10 to-blue-50 rounded-2xl p-6 sm:p-8 mb-6">
         <h1 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-gray-800 mb-2">
             <?php echo htmlspecialchars($config['site_name']); ?>
@@ -26,6 +30,7 @@ $view_notice = true;
         <p class="text-gray-600">为您提供免费、稳定且高效的API接口服务</p>
     </div>
 
+    <!-- 搜索框 -->
     <div class="max-w-xl">
         <div class="relative">
             <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
@@ -45,6 +50,7 @@ $view_notice = true;
     </div>
 </div>
 
+<!-- API列表 -->
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
     <?php if (empty($api_list)): ?>
         <div class="col-span-full bg-white rounded-xl shadow-md p-6 sm:p-8 text-center border border-gray-100">
@@ -74,6 +80,7 @@ $view_notice = true;
                     break;
             }
 
+            // 接口状态：0=已下架 1=免费 2=需要apikey 3=赞助专属
             if ($api['status'] == 1) {
                 $status_text = '免费';
                 $status_color = 'bg-success/10 text-success border-success/20';
@@ -138,6 +145,7 @@ $view_notice = true;
     <?php endif; ?>
 </div>
 
+<!-- 实时搜索脚本 -->
 <script>
 (function() {
     const searchInput = document.getElementById('api-search');
@@ -153,6 +161,7 @@ $view_notice = true;
     searchInput.addEventListener('input', function() {
         const keyword = this.value.trim().toLowerCase();
 
+        // 显示/隐藏清空按钮
         if (clearBtn) {
             clearBtn.classList.toggle('hidden', keyword === '');
         }
@@ -167,7 +176,8 @@ $view_notice = true;
                 card.style.display = 'none';
             }
         });
-        
+
+        // 显示匹配数量
         if (resultCount && matchCount && keywordDisplay) {
             if (keyword !== '') {
                 resultCount.classList.remove('hidden');
@@ -178,7 +188,8 @@ $view_notice = true;
             }
         }
     });
-    
+
+    // 清空搜索
     if (clearBtn) {
         clearBtn.addEventListener('click', function() {
             searchInput.value = '';
@@ -189,9 +200,11 @@ $view_notice = true;
 })();
 </script>
 
+<!-- 公告弹窗 -->
 <?php if (!empty($config['notice']) && $view_notice): ?>
 <div id="noticeModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
     <div class="relative w-full max-w-lg mx-4 bg-white rounded-2xl shadow-2xl overflow-hidden transform transition-all duration-300 scale-95 opacity-0" style="animation: modalFadeIn 0.3s ease-out forwards;">
+        <!-- 公告头部 -->
         <div class="bg-gradient-to-r from-primary/10 to-blue-50 border-b border-primary/20 p-4">
             <div class="flex items-center justify-between">
                 <div class="flex items-center">
@@ -206,12 +219,14 @@ $view_notice = true;
             </div>
         </div>
         
+        <!-- 公告内容 -->
         <div class="p-6">
             <div class="text-gray-700 whitespace-pre-line text-sm leading-relaxed mb-6">
                 <?php echo htmlspecialchars($config['notice']); ?>
             </div>
         </div>
         
+        <!-- 公告底部 -->
         <div class="bg-gradient-to-r from-gray-50 to-gray-100 border-t border-gray-100 p-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <span class="text-xs text-gray-500 flex items-center">
@@ -244,6 +259,7 @@ $view_notice = true;
 document.addEventListener('DOMContentLoaded', function () {
     const modal = document.getElementById('noticeModal');
     
+    // 点击模态框背景关闭
     modal.addEventListener('click', function (e) {
         if (e.target === modal) {
             modal.style.animation = 'modalFadeIn 0.3s ease-out reverse';
@@ -253,6 +269,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
     
+    // 按Enter键关闭
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && modal) {
             modal.style.animation = 'modalFadeIn 0.3s ease-out reverse';
@@ -264,5 +281,23 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 <?php endif; ?>
+
+<script>
+// 每30秒刷新一次各接口的调用次数
+setInterval(function() {
+    document.querySelectorAll('[data-api-id]').forEach(function(card) {
+        var apiId = card.getAttribute('data-api-id');
+        fetch('api_stats_ajax.php?api_id=' + apiId)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var totalEl = card.querySelector('.api-total-count');
+                var todayEl = card.querySelector('.api-today-count');
+                if (totalEl) totalEl.textContent = data.total || '0';
+                if (todayEl) todayEl.textContent = data.today || '0';
+            })
+            .catch(function() {});
+    });
+}, 30000);
+</script>
 
 <?php include 'footer.php'; ?>

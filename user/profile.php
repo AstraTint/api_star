@@ -114,95 +114,165 @@ require_once 'header.php';
 
 if (!$is_mobile):
 ?>
-<div class="grid grid-cols-3 gap-6">
-    <div class="pc-card">
+<!-- ==================== 电脑端：修改资料 ==================== -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+    <!-- 左：头像（占 1 列） -->
+    <div class="pc-card" style="align-self:start;">
         <div class="pc-card-header">
-            <div class="card-icon" style="background:rgba(59,130,246,0.1);color:#3b82f6;"><i class="fas fa-image"></i></div>
-            <h3>修改头像</h3>
+            <div class="card-icon" style="background:rgba(168,85,247,0.10);color:#a855f7;">
+                <i class="fas fa-image"></i>
+            </div>
+            <h3>头像</h3>
         </div>
         <div class="pc-card-body">
-            <?php if ($avatar_success): ?><div class="pc-alert pc-alert-success"><i class="fas fa-check-circle"></i><?php echo $avatar_success; ?></div><?php endif; ?>
-            <?php if ($avatar_error): ?><div class="pc-alert pc-alert-error"><i class="fas fa-exclamation-circle"></i><?php echo $avatar_error; ?></div><?php endif; ?>
+            <?php if ($avatar_success): ?>
+            <div class="pc-alert pc-alert-success" style="margin-bottom:16px;">
+                <i class="fas fa-check-circle"></i><?php echo $avatar_success; ?>
+            </div>
+            <?php endif; ?>
+            <?php if ($avatar_error): ?>
+            <div class="pc-alert pc-alert-error" style="margin-bottom:16px;">
+                <i class="fas fa-exclamation-circle"></i><?php echo $avatar_error; ?>
+            </div>
+            <?php endif; ?>
 
-            <div style="margin-bottom:20px;text-align:center;padding:16px;background:var(--bg-main);border-radius:12px;">
-                <?php
-                $preview_avatar = !empty($current_avatar) ? $current_avatar : ($user_qq ? "https://q1.qlogo.cn/g?b=qq&nk=" . $user_qq . "&s=640" : '');
-                ?>
+            <?php
+            $preview_avatar = !empty($current_avatar) ? $current_avatar : ($user_qq ? "https://q1.qlogo.cn/g?b=qq&nk=" . $user_qq . "&s=640" : '');
+            ?>
+            <div style="text-align:center;padding:24px 16px;background:#f8fafc;border-radius:10px;margin-bottom:20px;">
                 <?php if ($preview_avatar): ?>
-                    <img id="avatarPreview" src="<?php echo htmlspecialchars($preview_avatar); ?>" alt="头像预览" style="width:80px;height:80px;border-radius:16px;object-fit:cover;border:2px solid rgba(59,130,246,0.15);" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                <img id="avatarPreview" src="<?php echo htmlspecialchars($preview_avatar); ?>" alt="头像预览"
+                     style="width:88px;height:88px;border-radius:20px;object-fit:cover;border:2px solid #fff;box-shadow:0 4px 14px -4px rgba(15,23,42,0.18);"
+                     onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
                 <?php endif; ?>
-                <div id="avatarFallback" style="display:none;width:80px;height:80px;border-radius:16px;background:linear-gradient(135deg,#3b82f6,#3b82f6);align-items:center;justify-content:center;color:white;margin:0 auto;">
-                    <i class="fas fa-user" style="font-size:28px"></i>
+                <div id="avatarFallback"
+                     style="display:none;width:88px;height:88px;border-radius:20px;background:linear-gradient(135deg,#6366f1,#8b5cf6);align-items:center;justify-content:center;color:#fff;margin:0 auto;">
+                    <i class="fas fa-user" style="font-size:32px"></i>
                 </div>
-                <p style="margin-top:10px;font-size:12px;color:var(--text-secondary);">当前头像预览</p>
+                <p style="margin-top:12px;font-size:12px;color:#64748b;">当前头像</p>
             </div>
 
             <form method="post" id="avatarForm">
-                <div class="mb-4">
-                    <label class="pc-form-label">头像URL</label>
-                    <input type="url" name="new_avatar" id="avatarInput" value="<?php echo htmlspecialchars($current_avatar); ?>" class="pc-form-input" placeholder="请输入头像图片URL" oninput="previewAvatar()">
+                <div style="margin-bottom:16px;">
+                    <label class="pc-form-label">头像图片地址</label>
+                    <input type="url" name="new_avatar" id="avatarInput"
+                           value="<?php echo htmlspecialchars($current_avatar); ?>"
+                           class="pc-form-input" placeholder="https://..." oninput="previewAvatar()">
                 </div>
-                <button type="submit" name="update_avatar" class="pc-btn pc-btn-primary" style="width:100%;"><i class="fas fa-save"></i>保存头像</button>
+                <button type="submit" name="update_avatar" class="pc-btn pc-btn-primary" style="width:100%;">
+                    <i class="fas fa-save"></i>保存头像
+                </button>
             </form>
         </div>
     </div>
 
-    <div class="pc-card">
-        <div class="pc-card-header">
-            <div class="card-icon" style="background:rgba(59,130,246,0.1);color:#3b82f6;"><i class="fas fa-edit"></i></div>
-            <h3>修改昵称</h3>
-        </div>
-        <div class="pc-card-body">
-            <?php if ($nick_success): ?><div class="pc-alert pc-alert-success"><i class="fas fa-check-circle"></i><?php echo $nick_success; ?></div><?php endif; ?>
-            <?php if ($nick_error): ?><div class="pc-alert pc-alert-error"><i class="fas fa-exclamation-circle"></i><?php echo $nick_error; ?></div><?php endif; ?>
+    <!-- 右：昵称 + 密码（占 2 列） -->
+    <div class="lg:col-span-2 space-y-5">
 
-            <div style="margin-bottom:20px;padding:16px;background:var(--bg-main);border-radius:12px;">
-                <div class="pc-list-item" style="padding:10px 0;"><span class="pc-list-item-label">当前昵称</span><span class="pc-list-item-value"><?php echo htmlspecialchars($user_nickname); ?></span></div>
-                <div class="pc-list-item" style="padding:10px 0;border:none;"><span class="pc-list-item-label">QQ号</span><span class="pc-list-item-value"><?php echo $user_qq; ?> <span style="color:#94a3b8;font-weight:400;">(不可修改)</span></span></div>
+        <!-- 昵称 -->
+        <div class="pc-card">
+            <div class="pc-card-header">
+                <div class="card-icon" style="background:rgba(99,102,241,0.10);color:#6366f1;">
+                    <i class="fas fa-user-edit"></i>
+                </div>
+                <h3>基本资料</h3>
             </div>
+            <div class="pc-card-body">
+                <?php if ($nick_success): ?>
+                <div class="pc-alert pc-alert-success" style="margin-bottom:16px;">
+                    <i class="fas fa-check-circle"></i><?php echo $nick_success; ?>
+                </div>
+                <?php endif; ?>
+                <?php if ($nick_error): ?>
+                <div class="pc-alert pc-alert-error" style="margin-bottom:16px;">
+                    <i class="fas fa-exclamation-circle"></i><?php echo $nick_error; ?>
+                </div>
+                <?php endif; ?>
 
-            <form method="post">
-                <div class="mb-4">
-                    <label class="pc-form-label">新昵称</label>
-                    <input type="text" name="new_nickname" value="<?php echo htmlspecialchars($user_nickname); ?>" class="pc-form-input" placeholder="请输入新昵称" maxlength="20" required>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
+                    <div style="padding:14px 16px;background:#f8fafc;border-radius:10px;">
+                        <div style="font-size:12px;color:#64748b;margin-bottom:4px;">当前昵称</div>
+                        <div style="font-size:14px;font-weight:600;color:#0f172a;">
+                            <?php echo htmlspecialchars($user_nickname); ?>
+                        </div>
+                    </div>
+                    <div style="padding:14px 16px;background:#f8fafc;border-radius:10px;">
+                        <div style="font-size:12px;color:#64748b;margin-bottom:4px;">QQ 号</div>
+                        <div style="font-size:14px;font-weight:600;color:#0f172a;">
+                            <?php echo htmlspecialchars($user_qq); ?>
+                            <span style="font-size:11px;font-weight:400;color:#94a3b8;margin-left:4px;">不可修改</span>
+                        </div>
+                    </div>
                 </div>
-                <button type="submit" name="update_nickname" class="pc-btn pc-btn-primary" style="width:100%;"><i class="fas fa-save"></i>保存修改</button>
-            </form>
-        </div>
-    </div>
 
-    <div class="pc-card">
-        <div class="pc-card-header">
-            <div class="card-icon" style="background:rgba(239,68,68,0.1);color:#ef4444;"><i class="fas fa-lock"></i></div>
-            <h3>修改密码</h3>
+                <form method="post">
+                    <div style="margin-bottom:16px;">
+                        <label class="pc-form-label">新昵称</label>
+                        <input type="text" name="new_nickname"
+                               value="<?php echo htmlspecialchars($user_nickname); ?>"
+                               class="pc-form-input" placeholder="请输入新昵称" maxlength="20" required>
+                    </div>
+                    <button type="submit" name="update_nickname" class="pc-btn pc-btn-primary">
+                        <i class="fas fa-save"></i>保存修改
+                    </button>
+                </form>
+            </div>
         </div>
-        <div class="pc-card-body">
-            <?php if ($pwd_success): ?>
-            <div class="pc-alert pc-alert-success"><i class="fas fa-check-circle"></i><?php echo $pwd_success; ?><a href="logout.php" style="color:#3b82f6;margin-left:8px;text-decoration:none;">点击重新登录</a></div>
-            <?php endif; ?>
-            <?php if ($pwd_error): ?><div class="pc-alert pc-alert-error"><i class="fas fa-exclamation-circle"></i><?php echo $pwd_error; ?></div><?php endif; ?>
 
-            <form method="post">
-                <div class="mb-4">
-                    <label class="pc-form-label">原密码 <span style="color:#ef4444">*</span></label>
-                    <input type="password" name="old_password" class="pc-form-input" placeholder="请输入原密码" required>
+        <!-- 密码 -->
+        <div class="pc-card">
+            <div class="pc-card-header">
+                <div class="card-icon" style="background:rgba(239,68,68,0.10);color:#ef4444;">
+                    <i class="fas fa-lock"></i>
                 </div>
-                <div class="mb-4">
-                    <label class="pc-form-label">新密码 <span style="color:#ef4444">*</span></label>
-                    <input type="password" name="new_password" class="pc-form-input" placeholder="请输入新密码（至少6位）" required>
+                <h3>修改密码</h3>
+            </div>
+            <div class="pc-card-body">
+                <?php if ($pwd_success): ?>
+                <div class="pc-alert pc-alert-success" style="margin-bottom:16px;">
+                    <i class="fas fa-check-circle"></i><?php echo $pwd_success; ?>
+                    <a href="logout.php" style="color:#6366f1;margin-left:8px;text-decoration:none;font-weight:500;">重新登录 →</a>
                 </div>
-                <div class="mb-4">
-                    <label class="pc-form-label">确认密码 <span style="color:#ef4444">*</span></label>
-                    <input type="password" name="confirm_password" class="pc-form-input" placeholder="请再次输入新密码" required>
+                <?php endif; ?>
+                <?php if ($pwd_error): ?>
+                <div class="pc-alert pc-alert-error" style="margin-bottom:16px;">
+                    <i class="fas fa-exclamation-circle"></i><?php echo $pwd_error; ?>
                 </div>
-                <button type="submit" name="update_password" class="pc-btn pc-btn-primary" style="width:100%;"><i class="fas fa-key"></i>修改密码</button>
-            </form>
+                <?php endif; ?>
+
+                <form method="post">
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
+                        <div>
+                            <label class="pc-form-label">原密码</label>
+                            <input type="password" name="old_password" class="pc-form-input"
+                                   placeholder="原密码" required>
+                        </div>
+                        <div>
+                            <label class="pc-form-label">新密码</label>
+                            <input type="password" name="new_password" class="pc-form-input"
+                                   placeholder="至少 6 位" required>
+                        </div>
+                        <div>
+                            <label class="pc-form-label">确认新密码</label>
+                            <input type="password" name="confirm_password" class="pc-form-input"
+                                   placeholder="再输一次" required>
+                        </div>
+                    </div>
+                    <button type="submit" name="update_password" class="pc-btn pc-btn-primary">
+                        <i class="fas fa-key"></i>修改密码
+                    </button>
+                </form>
+            </div>
         </div>
+
     </div>
 </div>
 
 <?php else: ?>
+<!-- ==================== 手机端：修改资料（匹配新下拉菜单风格） ==================== -->
 <div class="space-y-4">
+    <!-- 用户信息 -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
         <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
             <i class="fas fa-user text-blue-500 mr-2"></i> 基本信息
@@ -223,9 +293,10 @@ if (!$is_mobile):
         </div>
     </div>
 
+    <!-- 修改头像 -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
         <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
-            <i class="fas fa-image text-blue-500 mr-2"></i> 修改头像
+            <i class="fas fa-image text-purple-500 mr-2"></i> 修改头像
         </h3>
         <?php if ($avatar_success): ?>
             <div class="bg-green-50 border border-green-200 text-green-700 rounded-lg p-3 mb-3 text-sm flex items-center"><i class="fas fa-check-circle mr-2"></i> <?php echo $avatar_success; ?></div>
@@ -239,9 +310,9 @@ if (!$is_mobile):
             ?>
             <div class="flex-shrink-0">
                 <?php if ($mobile_preview_avatar): ?>
-                    <img id="mobileAvatarPreview" src="<?php echo htmlspecialchars($mobile_preview_avatar); ?>" alt="头像预览" class="w-16 h-16 rounded-xl object-cover border-2 border-blue-100" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                    <img id="mobileAvatarPreview" src="<?php echo htmlspecialchars($mobile_preview_avatar); ?>" alt="头像预览" class="w-16 h-16 rounded-xl object-cover border-2 border-purple-100" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
                 <?php endif; ?>
-                <div id="mobileAvatarFallback" style="display:none;width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,#3b82f6,#3b82f6);align-items:center;justify-content:center;color:white;">
+                <div id="mobileAvatarFallback" style="display:none;width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);align-items:center;justify-content:center;color:white;">
                     <i class="fas fa-user" style="font-size:22px"></i>
                 </div>
             </div>
@@ -251,15 +322,16 @@ if (!$is_mobile):
             <div class="mb-3">
                 <label class="block text-sm font-medium text-gray-700 mb-1.5">头像URL</label>
                 <input type="url" name="new_avatar" id="mobileAvatarInput" value="<?php echo htmlspecialchars($current_avatar); ?>"
-                    class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                    class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all"
                     placeholder="请输入头像图片URL">
             </div>
-            <button type="submit" name="update_avatar" class="w-full py-2.5 bg-blue-500 text-white rounded-xl text-sm font-semibold hover:bg-blue-600 transition-colors shadow-sm shadow-purple-200">
+            <button type="submit" name="update_avatar" class="w-full py-2.5 bg-purple-500 text-white rounded-xl text-sm font-semibold hover:bg-purple-600 transition-colors shadow-sm shadow-purple-200">
                 保存头像
             </button>
         </form>
     </div>
 
+    <!-- 修改昵称 -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
         <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
             <i class="fas fa-edit text-blue-500 mr-2"></i> 修改昵称
@@ -282,6 +354,7 @@ if (!$is_mobile):
         </form>
     </div>
 
+    <!-- 修改密码 -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
         <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
             <i class="fas fa-lock text-blue-500 mr-2"></i> 修改密码

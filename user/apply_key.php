@@ -132,9 +132,10 @@ require_once 'header.php';
 
 if (!$is_mobile):
 ?>
-<div class="grid grid-cols-4 gap-5 mb-6">
+<!-- ==================== 电脑端 ==================== -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
     <div class="pc-stat-card">
-        <div class="pc-stat-icon" style="background:rgba(59,130,246,0.1);color:#3b82f6;"><i class="fas fa-key"></i></div>
+        <div class="pc-stat-icon" style="background:rgba(99,102,241,0.1);color:#6366f1;"><i class="fas fa-key"></i></div>
         <div><div class="pc-stat-value"><?php echo $total_keys; ?></div><div class="pc-stat-label">总密钥数</div></div>
     </div>
     <div class="pc-stat-card">
@@ -158,11 +159,11 @@ if (!$is_mobile):
 </div>
 <?php endif; ?>
 
-<div class="grid grid-cols-5 gap-6">
-    <div class="col-span-2">
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="lg:col-span-2">
         <div class="pc-card">
             <div class="pc-card-header">
-                <div class="card-icon" style="background:rgba(59,130,246,0.1);color:#3b82f6;"><i class="fas fa-plus-circle"></i></div>
+                <div class="card-icon" style="background:rgba(99,102,241,0.1);color:#6366f1;"><i class="fas fa-plus-circle"></i></div>
                 <h3>申请新密钥</h3>
             </div>
             <div class="pc-card-body">
@@ -200,7 +201,7 @@ if (!$is_mobile):
                 <div style="padding:16px 24px;border-bottom:1px solid var(--border-color);">
                     <div class="flex items-center justify-between mb-2">
                         <div class="flex items-center gap-3">
-                            <code style="font-size:13px;color:#3b82f6;background:rgba(59,130,246,0.06);padding:4px 10px;border-radius:6px;font-family:monospace;"><?php echo htmlspecialchars($key['api_key']); ?></code>
+                            <code style="font-size:13px;color:#6366f1;background:rgba(99,102,241,0.06);padding:4px 10px;border-radius:6px;font-family:monospace;"><?php echo htmlspecialchars($key['api_key']); ?></code>
                             <?php if ($key['status'] == 1): ?><span class="pc-tag pc-tag-green">已启用</span>
                             <?php elseif ($key['status'] == 2): ?><span class="pc-tag pc-tag-red">已拒绝</span>
                             <?php elseif ($key['status'] == 3): ?><span class="pc-tag pc-tag-gray">已封禁</span>
@@ -235,6 +236,7 @@ if (!$is_mobile):
 </div>
 
 <?php else: ?>
+<!-- ==================== 手机端 ==================== -->
 <div class="mb-5">
     <h1 class="text-xl font-bold text-gray-800">API密钥管理</h1>
     <p class="text-gray-500 text-sm mt-1">申请和管理您的API访问密钥</p>
@@ -274,6 +276,7 @@ if (!$is_mobile):
 </div>
 <?php endif; ?>
 
+<!-- 申请表单 -->
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 mb-5 overflow-hidden">
     <div class="px-4 py-3 bg-gray-50 border-b border-gray-100">
         <h3 class="font-semibold text-gray-800 flex items-center text-sm"><i class="fas fa-plus-circle text-blue-500 mr-2"></i>申请新密钥</h3>
@@ -290,6 +293,7 @@ if (!$is_mobile):
     </div>
 </div>
 
+<!-- 密钥列表 -->
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="px-4 py-3 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
         <h3 class="font-semibold text-gray-800 flex items-center text-sm"><i class="fas fa-key text-blue-500 mr-2"></i>我的密钥</h3>

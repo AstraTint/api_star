@@ -7,6 +7,7 @@ global $conn;
 
 $response = ['success' => false, 'message' => ''];
 
+// 检查数据库连接
 if (!$conn || (defined('DB_CONNECT_ERROR') && DB_CONNECT_ERROR)) {
     $response['message'] = '数据库连接失败，请检查配置';
     header('Content-Type: application/json');
@@ -17,6 +18,7 @@ if (!$conn || (defined('DB_CONNECT_ERROR') && DB_CONNECT_ERROR)) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = trim($_POST['action'] ?? '');
 
+    // 获取QQ号（从session或post）
     $qq = '';
     if (isset($_SESSION['user_qq']) && !empty($_SESSION['user_qq'])) {
         $qq = $_SESSION['user_qq'];
@@ -25,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $qq = trim($_POST['qq'] ?? '');
     }
 
+    // 处理撤回操作
     if ($action === 'withdraw') {
         $id = intval($_POST['id'] ?? 0);
         if ($id <= 0) {
@@ -32,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (empty($qq)) {
             $response['message'] = '请先登录';
         } else {
+            // 验证这条反馈属于该用户
             $stmt = mysqli_prepare($conn, "UPDATE feedback SET status = 3 WHERE id = ? AND qq = ? AND status = 0");
             mysqli_stmt_bind_param($stmt, "is", $id, $qq);
             if (mysqli_stmt_execute($stmt) && mysqli_affected_rows($conn) > 0) {
@@ -46,10 +50,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // 处理用户追加回复
     if ($action === 'append_reply') {
         $feedback_id = intval($_POST['feedback_id'] ?? 0);
-        // 提交新反馈
-    $content = trim($_POST['content'] ?? '');
+        $content = trim($_POST['content'] ?? '');
 
         if ($feedback_id <= 0) {
             $response['message'] = '参数错误';
@@ -62,6 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (mb_strlen($content) > 1000) {
             $response['message'] = '回复内容不能超过1000个字符';
         } else {
+            // 验证反馈属于该用户且未关闭/撤回
             $check_stmt = mysqli_prepare($conn, "SELECT id, status FROM feedback WHERE id = ? AND qq = ?");
             mysqli_stmt_bind_param($check_stmt, "is", $feedback_id, $qq);
             mysqli_stmt_execute($check_stmt);
@@ -74,6 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($fb['status'] == 2 || $fb['status'] == 3) {
                 $response['message'] = '该反馈已关闭或已撤回，无法追加回复';
             } else {
+                // 插入回复记录
                 $reply_time = date('Y-m-d H:i:s');
                 $stmt = mysqli_prepare($conn, "INSERT INTO feedback_reply (feedback_id, type, content, reply_time) VALUES (?, 0, ?, ?)");
                 mysqli_stmt_bind_param($stmt, "iss", $feedback_id, $content, $reply_time);

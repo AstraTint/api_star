@@ -1,9 +1,13 @@
 <?php
-// 后台 - 查看指定用户的API调用记录
+/**
+ * 后台 - 查看指定用户的API调用记录
+ * 从 user_manage.php 的"调用记录"按钮跳转，通过 ?user_id= 和 ?qq= 传递用户信息
+ */
 define('IN_ADMIN', true);
 require_once dirname(__FILE__) . '/../function.php';
 require_once dirname(__FILE__) . '/../functions.php';
 
+// 管理员验证
 if (empty($_SESSION['admin_id'])) {
     header('Location: login.php');
     exit;
@@ -32,6 +36,7 @@ if ($user_id <= 0) {
     exit;
 }
 
+// 获取用户信息
 $user_stmt = mysqli_prepare($conn, "SELECT id, qq, nickname, email, sponsor_amount, status, create_time FROM user WHERE id = ?");
 mysqli_stmt_bind_param($user_stmt, 'i', $user_id);
 mysqli_stmt_execute($user_stmt);
@@ -46,9 +51,11 @@ if (!$user_info) {
 
 $user_display = htmlspecialchars(!empty($user_info['nickname']) ? $user_info['nickname'] : $user_info['qq']);
 
+// 搜索条件
 $search = trim($_GET['search'] ?? '');
 $date_filter = trim($_GET['date'] ?? '');
 
+// 构建查询条件
 $where = "cl.user_id = ?";
 $params = [$user_id];
 $types = 'i';
@@ -64,33 +71,39 @@ if (!empty($date_filter)) {
     $types .= 's';
 }
 
+// 统计
 $today = date('Y-m-d');
 $month_start = date('Y-m-01');
 
+// 今日调用
 $stmt_today = mysqli_prepare($conn, "SELECT COUNT(*) as cnt FROM api_call_log cl WHERE cl.user_id = ? AND DATE(cl.call_time) = ?");
 mysqli_stmt_bind_param($stmt_today, 'is', $user_id, $today);
 mysqli_stmt_execute($stmt_today);
 $today_count = intval(mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_today))['cnt']);
 mysqli_stmt_close($stmt_today);
 
+// 本月调用
 $stmt_month = mysqli_prepare($conn, "SELECT COUNT(*) as cnt FROM api_call_log cl WHERE cl.user_id = ? AND cl.call_time >= ?");
 mysqli_stmt_bind_param($stmt_month, 'is', $user_id, $month_start);
 mysqli_stmt_execute($stmt_month);
 $month_count = intval(mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_month))['cnt']);
 mysqli_stmt_close($stmt_month);
 
+// 累计调用
 $stmt_total = mysqli_prepare($conn, "SELECT COUNT(*) as cnt FROM api_call_log cl WHERE cl.user_id = ?");
 mysqli_stmt_bind_param($stmt_total, 'i', $user_id);
 mysqli_stmt_execute($stmt_total);
 $total_count = intval(mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_total))['cnt']);
 mysqli_stmt_close($stmt_total);
 
+// 总数查询（带筛选）
 $count_sql = "SELECT COUNT(*) as total FROM api_call_log cl LEFT JOIN api_list al ON cl.api_id = al.id WHERE $where";
 $count_stmt = mysqli_prepare($conn, $count_sql);
 $bind_names = [];
 foreach ($params as $k => $v) {
     $bind_names[] = $types[$k];
 }
+// 动态绑定
 foreach ($params as $k => $v) {
     ${'bv_' . $k} = $v;
 }
@@ -108,6 +121,7 @@ mysqli_stmt_execute($count_stmt);
 $filtered_total = intval(mysqli_fetch_assoc(mysqli_stmt_get_result($count_stmt))['total']);
 mysqli_stmt_close($count_stmt);
 
+// 列表查询
 $list_sql = "SELECT cl.*, al.name as api_name FROM api_call_log cl LEFT JOIN api_list al ON cl.api_id = al.id WHERE $where ORDER BY cl.id DESC LIMIT $offset, $pagesize";
 $list_stmt = mysqli_prepare($conn, $list_sql);
 $ref2 = new ReflectionMethod('mysqli_stmt', 'bind_param');
@@ -134,6 +148,7 @@ mysqli_stmt_close($list_stmt);
 
 $total_pages = ceil($filtered_total / $pagesize);
 
+// 构建分页URL参数
 $page_params = http_build_query(array_filter([
     'user_id' => $user_id,
     'qq' => $qq,
@@ -142,8 +157,10 @@ $page_params = http_build_query(array_filter([
 ]));
 ?>
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" style="color-scheme: light;">
 <head>
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f8fafc">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>用户调用记录 - <?php echo $user_display; ?></title>
@@ -156,7 +173,7 @@ $page_params = http_build_query(array_filter([
             --bg-card: rgba(30, 41, 59, 0.8);
             --text-primary: #f1f5f9;
             --text-secondary: #94a3b8;
-            --primary: #3b82f6;
+            --primary: #6366f1;
             --primary-hover: #818cf8;
             --border-color: rgba(148, 163, 184, 0.15);
             --hover-bg: rgba(99, 102, 241, 0.08);
@@ -169,7 +186,7 @@ $page_params = http_build_query(array_filter([
         .form-input { width: 100%; padding: 0.625rem 0.875rem; border-radius: 0.75rem; border: 1px solid var(--border-color); background: rgba(15, 23, 42, 0.6); color: var(--text-primary); font-size: 0.875rem; outline: none; transition: border-color 0.2s; }
         .form-input:focus { border-color: var(--primary); }
         .btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.5rem 1rem; border-radius: 0.75rem; font-size: 0.8125rem; font-weight: 500; cursor: pointer; border: none; transition: all 0.2s; text-decoration: none; }
-        .btn-primary { background: linear-gradient(135deg, var(--primary), #2563eb); color: white; box-shadow: 0 2px 10px rgba(99, 102, 241, 0.3); }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), #4f46e5); color: white; box-shadow: 0 2px 10px rgba(99, 102, 241, 0.3); }
         .btn-primary:hover { box-shadow: 0 4px 15px rgba(99, 102, 241, 0.5); transform: translateY(-1px); }
         .btn-secondary { background: rgba(148, 163, 184, 0.1); color: var(--text-secondary); border: 1px solid var(--border-color); }
         .btn-secondary:hover { background: rgba(148, 163, 184, 0.2); color: var(--text-primary); }
@@ -196,6 +213,7 @@ $page_params = http_build_query(array_filter([
 </head>
 <body>
     <div class="max-w-6xl mx-auto p-4 md:p-6">
+        <!-- 顶部导航 -->
         <div class="flex items-center justify-between mb-6">
             <div class="flex items-center gap-3">
                 <a href="user_manage.php" class="btn btn-secondary"><i class="fas fa-arrow-left mr-1"></i>返回</a>
@@ -206,6 +224,7 @@ $page_params = http_build_query(array_filter([
             </div>
         </div>
 
+        <!-- 统计卡片 -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div class="stat-card">
                 <p class="text-xs font-medium mb-1" style="color:var(--text-secondary);">今日调用</p>
@@ -221,6 +240,7 @@ $page_params = http_build_query(array_filter([
             </div>
         </div>
 
+        <!-- 搜索筛选 -->
         <div class="glass-card p-4 mb-6">
             <form method="get" class="flex flex-wrap items-end gap-3">
                 <input type="hidden" name="user_id" value="<?php echo $user_id; ?>">
@@ -238,6 +258,7 @@ $page_params = http_build_query(array_filter([
             </form>
         </div>
 
+        <!-- PC端表格 -->
         <div class="glass-card overflow-hidden mb-6 pc-table">
             <table>
                 <thead>
@@ -267,6 +288,7 @@ $page_params = http_build_query(array_filter([
             </table>
         </div>
 
+        <!-- 手机端卡片 -->
         <div class="mobile-cards mb-6" style="display:none;">
             <?php if (empty($list)): ?>
             <div class="empty-state glass-card"><i class="fas fa-inbox block"></i><p>暂无调用记录</p></div>
@@ -287,6 +309,7 @@ $page_params = http_build_query(array_filter([
             <?php endif; ?>
         </div>
 
+        <!-- 分页 -->
         <?php if ($total_pages > 1): ?>
         <div class="flex items-center justify-center gap-1.5 flex-wrap">
             <?php if ($page > 1): ?>

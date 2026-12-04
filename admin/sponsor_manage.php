@@ -4,6 +4,7 @@ checkLogin();
 $admin_success_msg = $_SESSION['admin_success_msg'] ?? '';
 if (isset($_SESSION['admin_success_msg'])) unset($_SESSION['admin_success_msg']);
 
+// 删除操作
 if (isset($_GET['del']) && is_numeric($_GET['del'])) {
     $id = intval($_GET['del']);
     mysqli_query($conn, "DELETE FROM sponsor WHERE id = $id");
@@ -62,6 +63,7 @@ while ($row = mysqli_fetch_assoc($result)) {
     </div>
     <?php endif; ?>
 
+    <!-- 筛选记录 -->
     <div class="glass-card rounded-2xl p-4 sm:p-6">
         <div class="flex items-center gap-2 mb-4">
             <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: var(--primary-light);">

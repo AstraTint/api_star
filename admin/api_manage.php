@@ -41,6 +41,7 @@ if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
         </div>
     </div>
 
+    <!-- 筛选记录 -->
     <div class="glass-card rounded-2xl p-4 sm:p-6">
         <div class="flex items-center gap-2 mb-4">
             <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: var(--primary-light);">
@@ -87,6 +88,7 @@ if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
     </style>
     <?php endif; ?>
 
+    <!-- API列表 -->
     <div class="glass-card rounded-2xl overflow-hidden">
         <?php if (empty($list)): ?>
             <div class="p-12 text-center">
@@ -165,6 +167,7 @@ if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
                                     break;
                             }
 
+                            // 状态文字与颜色
                             if ($item['status'] == 1) {
                                 $status_text = '免费';
                                 $status_label_class = 'badge-success';
@@ -294,6 +297,7 @@ function showMessage(message, type = 'success') {
         </div>
     `;
     
+    // 3秒后自动隐藏
     setTimeout(() => {
         messageContainer.innerHTML = '';
     }, 3000);
@@ -313,6 +317,7 @@ function changeApiStatus(id, status) {
     .then(data => {
         if (data.success) {
             showMessage(data.message);
+            // 刷新页面以更新状态
             setTimeout(() => {
                 location.reload();
             }, 1000);
@@ -340,6 +345,7 @@ function deleteApi(id) {
     .then(data => {
         if (data.success) {
             showMessage(data.message);
+            // 刷新页面以更新列表
             setTimeout(() => {
                 location.reload();
             }, 1000);

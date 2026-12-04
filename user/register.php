@@ -60,12 +60,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_code'])) {
                     $siteName = htmlspecialchars($config['site_name'] ?? 'API系统');
                     $adminQQ = htmlspecialchars($config['admin_qq'] ?? $config['qq'] ?? '');
                     $message = '<!DOCTYPE html>
-<html>
+<html style="color-scheme: light;">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <title>注册验证码</title>
 </head>
 <body style="margin:0;padding:0;background:#0f172a;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;">
@@ -121,7 +121,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_code'])) {
     // 生成新的图形验证码（无论成功失败都刷新）
     $new_captcha = generateCaptcha(4);
     $_SESSION['captcha'] = $new_captcha;
-    $response['new_captcha'] = $new_captcha;
+    // 安全修复(2026-12-04)：不能把验证码答案返回给客户端，否则验证码形同虚设
+    // 前端不需要这个字段，出错时会调用 refreshCaptcha() 重新取图
 
     // 清除所有输出缓冲
     ob_end_clean();
@@ -230,14 +231,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
 $_SESSION['captcha'] = generateCaptcha(4);
 ?>
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" style="color-scheme: light;">
 <head>
+    <!-- 防止手机深色模式反色 -->
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f8fafc">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>用户注册 - <?php echo htmlspecialchars($config['site_name']); ?></title>
-    <script src="https://cdn.jsdelivr.net/npm/tailwindcss-cdn@3.4.10/tailwindcss.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -245,9 +248,9 @@ $_SESSION['captcha'] = generateCaptcha(4);
                 extend: {
                     colors: {
                         primary: {
-                            DEFAULT: '#3b82f6',
+                            DEFAULT: '#6366f1',
                             light: '#818cf8',
-                            dark: '#2563eb',
+                            dark: '#4f46e5',
                         }
                     }
                 }
@@ -258,22 +261,23 @@ $_SESSION['captcha'] = generateCaptcha(4);
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
         :root {
+            color-scheme: light;
             --bg-primary: #ffffff;
             --bg-secondary: #f8fafc;
             --bg-card: rgba(255,255,255,0.7);
             --text-primary: #0f172a;
             --text-secondary: #64748b;
             --border-color: rgba(226,232,240,0.8);
-            --primary: #3b82f6;
-            --primary-light: rgba(59,130,246,0.1);
+            --primary: #6366f1;
+            --primary-light: rgba(99,102,241,0.1);
             --shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
             --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08);
-            --hover-bg: rgba(59,130,246,0.06);
+            --hover-bg: rgba(99,102,241,0.06);
             --glass-border: rgba(255,255,255,0.5);
             --input-bg: rgba(255,255,255,0.8);
             --input-border: rgba(226,232,240,0.8);
-            --input-focus-border: #3b82f6;
-            --input-focus-ring: rgba(59,130,246,0.15);
+            --input-focus-border: #6366f1;
+            --input-focus-ring: rgba(99,102,241,0.15);
             --error-bg: rgba(239,68,68,0.08);
             --error-border: rgba(239,68,68,0.2);
             --error-text: #ef4444;
@@ -282,32 +286,7 @@ $_SESSION['captcha'] = generateCaptcha(4);
             --captcha-bg: rgba(241,245,249,0.8);
         }
 
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --bg-primary: #0f172a;
-                --bg-secondary: #1e293b;
-                --bg-card: rgba(30,41,59,0.6);
-                --text-primary: #f1f5f9;
-                --text-secondary: #94a3b8;
-                --border-color: rgba(255,255,255,0.08);
-                --primary: #818cf8;
-                --primary-light: rgba(129,140,248,0.15);
-                --shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
-                --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.4);
-                --hover-bg: rgba(129,140,248,0.08);
-                --glass-border: rgba(255,255,255,0.08);
-                --input-bg: rgba(15,23,42,0.6);
-                --input-border: rgba(255,255,255,0.1);
-                --input-focus-border: #818cf8;
-                --input-focus-ring: rgba(129,140,248,0.2);
-                --error-bg: rgba(239,68,68,0.1);
-                --error-border: rgba(239,68,68,0.2);
-                --error-text: #f87171;
-                --page-bg-from: #0f172a;
-                --page-bg-to: #1e1b4b;
-                --captcha-bg: rgba(30,41,59,0.6);
-            }
-        }
+        
 
         html.dark {
             --bg-primary: #0f172a;
@@ -341,16 +320,16 @@ $_SESSION['captcha'] = generateCaptcha(4);
             --text-primary: #0f172a;
             --text-secondary: #64748b;
             --border-color: rgba(226,232,240,0.8);
-            --primary: #3b82f6;
-            --primary-light: rgba(59,130,246,0.1);
+            --primary: #6366f1;
+            --primary-light: rgba(99,102,241,0.1);
             --shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
             --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08);
-            --hover-bg: rgba(59,130,246,0.06);
+            --hover-bg: rgba(99,102,241,0.06);
             --glass-border: rgba(255,255,255,0.5);
             --input-bg: rgba(255,255,255,0.8);
             --input-border: rgba(226,232,240,0.8);
-            --input-focus-border: #3b82f6;
-            --input-focus-ring: rgba(59,130,246,0.15);
+            --input-focus-border: #6366f1;
+            --input-focus-ring: rgba(99,102,241,0.15);
             --error-bg: rgba(239,68,68,0.08);
             --error-border: rgba(239,68,68,0.2);
             --error-text: #ef4444;
@@ -369,13 +348,31 @@ $_SESSION['captcha'] = generateCaptcha(4);
             background: linear-gradient(135deg, var(--page-bg-from) 0%, var(--page-bg-to) 100%);
             color: var(--text-primary);
         }
-
+        /* 清晰玻璃卡片：不用模糊，底色 0.78 保证文字清晰可见 */
         .glass-card {
-            background: var(--bg-card);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid var(--glass-border);
-            box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-color);
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            border-radius: 16px;
+            box-shadow:
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+                inset 0 -1px 0 0 rgba(255, 255, 255, 0.35),
+                0 1px 0 0 rgba(148, 163, 184, 0.12),
+                0 12px 40px -20px rgba(15, 23, 42, 0.22);
+            position: relative;
+            isolation: isolate;
+        }
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            pointer-events: none;
+            border-radius: 16px 16px 0 0;
+            background: linear-gradient(90deg,
+                rgba(255, 255, 255, 0) 0%,
+                rgba(255, 255, 255, 0.95) 20%,
+                rgba(255, 255, 255, 0.95) 80%,
+                rgba(255, 255, 255, 0) 100%);
         }
 
         .form-input {
@@ -384,8 +381,6 @@ $_SESSION['captcha'] = generateCaptcha(4);
             border-radius: 10px;
             border: 1px solid var(--input-border);
             background: var(--input-bg);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
             color: var(--text-primary);
             font-size: 14px;
             transition: all 0.2s ease;
@@ -413,7 +408,7 @@ $_SESSION['captcha'] = generateCaptcha(4);
             padding: 12px;
             border-radius: 10px;
             border: none;
-            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
             color: white;
             font-weight: 600;
             font-size: 15px;
@@ -427,14 +422,14 @@ $_SESSION['captcha'] = generateCaptcha(4);
         .btn-primary:hover {
             opacity: 0.92;
             transform: translateY(-1px);
-            box-shadow: 0 6px 20px rgba(59,130,246,0.35);
+            box-shadow: 0 6px 20px rgba(99,102,241,0.35);
         }
         .btn-primary:active {
             transform: translateY(0);
         }
 
         .btn-send-code {
-            height: 44px;
+            height: 44px;  /* 确保和验证码图片容器等高 */
             padding: 10px 16px;
             border-radius: 10px;
             border: 1px solid var(--primary);
@@ -456,6 +451,8 @@ $_SESSION['captcha'] = generateCaptcha(4);
             cursor: not-allowed;
         }
 
+        /* 验证码容器：尺寸必须和图片一致（120×40），
+           原来 height:44px + padding 8px 10px 会把图片上下裁掉 */
         .captcha-container {
             background: var(--captcha-bg);
             border: 1px solid var(--input-border);
@@ -465,9 +462,10 @@ $_SESSION['captcha'] = generateCaptcha(4);
             display: flex;
             align-items: center;
             justify-content: center;
-            min-width: 110px;
-            padding: 8px 10px;
-            height: 44px;
+            width: 120px;
+            height: 40px;
+            padding: 0;
+            overflow: hidden;
             user-select: none;
             flex-shrink: 0;
         }
@@ -491,27 +489,6 @@ $_SESSION['captcha'] = generateCaptcha(4);
             color: var(--error-text);
         }
 
-        .theme-toggle {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            color: var(--text-secondary);
-            background: transparent;
-            border: 1px solid var(--border-color);
-            position: absolute;
-            top: 16px;
-            right: 16px;
-        }
-        .theme-toggle:hover {
-            background: var(--hover-bg);
-            color: var(--primary);
-        }
-
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(16px); }
             to { opacity: 1; transform: translateY(0); }
@@ -519,6 +496,10 @@ $_SESSION['captcha'] = generateCaptcha(4);
         .animate-fade-in {
             animation: fadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
         }
+
+        /* 强制原生控件浅色，防止系统深色模式干扰 */
+        input, select, textarea, button { color-scheme: light; }
+        html, body { color-scheme: light; }
 
         ::-webkit-scrollbar {
             width: 6px;
@@ -530,29 +511,27 @@ $_SESSION['captcha'] = generateCaptcha(4);
             background: var(--border-color);
             border-radius: 3px;
         }
+
+        /* 主面板：清晰玻璃（底色 0.78 保证文字清晰） */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            box-shadow:
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+                0 1px 0 0 rgba(148, 163, 184, 0.10),
+                0 12px 40px -20px rgba(15, 23, 42, 0.22);
+        }
     </style>
     <script>
+        // Theme management
         (function() {
             const savedTheme = localStorage.getItem('admin-theme');
-            const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
             if (savedTheme === 'dark' || (!savedTheme && systemDark)) {
                 document.documentElement.classList.add('dark');
             } else if (savedTheme === 'light') {
                 document.documentElement.classList.add('light');
             }
         })();
-
-        function toggleTheme() {
-            const html = document.documentElement;
-            if (html.classList.contains('dark')) {
-                html.classList.remove('dark');
-                html.classList.add('light');
-                localStorage.setItem('admin-theme', 'light');
-            } else {
-                html.classList.remove('light');
-                html.classList.add('dark');
-                localStorage.setItem('admin-theme', 'dark');
-            }
         }
 
         // 发送验证码倒计时
@@ -630,15 +609,15 @@ $_SESSION['captcha'] = generateCaptcha(4);
     </script>
 </head>
 <body>
-    <button onclick="toggleTheme()" class="theme-toggle" title="切换主题">
-        <i class="fas fa-sun"></i>
-    </button>
+    <!-- Theme Toggle -->
 
     <div class="min-h-screen flex items-center justify-center p-4 py-8">
         <div class="w-full max-w-md animate-fade-in">
+            <!-- Glass Card -->
             <div class="glass-card rounded-2xl p-8">
+                <!-- Logo -->
                 <div class="text-center mb-6">
-                    <div class="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4" style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); box-shadow: 0 8px 24px rgba(59,130,246,0.3);">
+                    <div class="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4" style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); box-shadow: 0 8px 24px rgba(99,102,241,0.3);">
                         <i class="fas fa-user-plus text-white text-2xl"></i>
                     </div>
                     <h1 class="text-2xl font-bold" style="color: var(--text-primary);">用户注册</h1>
@@ -662,6 +641,7 @@ $_SESSION['captcha'] = generateCaptcha(4);
                 <form method="post" class="space-y-4">
                     <?php echo csrfField(); ?>
 
+                    <!-- QQ号 -->
                     <div>
                         <label class="form-label">QQ号</label>
                         <div class="relative">
@@ -670,6 +650,7 @@ $_SESSION['captcha'] = generateCaptcha(4);
                         </div>
                     </div>
 
+                    <!-- 邮箱 -->
                     <div>
                         <label class="form-label">邮箱</label>
                         <div class="relative">
@@ -678,6 +659,7 @@ $_SESSION['captcha'] = generateCaptcha(4);
                         </div>
                     </div>
 
+                    <!-- 图形验证码 -->
                     <div>
                         <label class="form-label">图形验证码</label>
                         <div class="flex items-center gap-3">
@@ -692,11 +674,13 @@ $_SESSION['captcha'] = generateCaptcha(4);
                         <p class="mt-1.5 text-xs" style="color: var(--text-secondary); opacity: 0.6;">点击图片刷新图形验证码</p>
                     </div>
 
+                    <!-- 发送邮箱验证码按钮 -->
                     <button type="button" id="send_code_btn" onclick="sendCode()" class="btn-send-code" style="width:100%;height:44px;">
                         <i class="fas fa-paper-plane" style="margin-right:6px;"></i>
                         <span>发送邮箱验证码</span>
                     </button>
 
+                    <!-- 邮箱验证码 -->
                     <div>
                         <label class="form-label">邮箱验证码</label>
                         <div class="relative">
@@ -705,6 +689,7 @@ $_SESSION['captcha'] = generateCaptcha(4);
                         </div>
                     </div>
 
+                    <!-- 昵称 -->
                     <div>
                         <label class="form-label">昵称</label>
                         <div class="relative">
@@ -713,6 +698,7 @@ $_SESSION['captcha'] = generateCaptcha(4);
                         </div>
                     </div>
 
+                    <!-- 密码 -->
                     <div>
                         <label class="form-label">密码</label>
                         <div class="relative">
@@ -721,6 +707,7 @@ $_SESSION['captcha'] = generateCaptcha(4);
                         </div>
                     </div>
 
+                    <!-- 确认密码 -->
                     <div>
                         <label class="form-label">确认密码</label>
                         <div class="relative">
@@ -729,12 +716,14 @@ $_SESSION['captcha'] = generateCaptcha(4);
                         </div>
                     </div>
 
+                    <!-- 提交按钮 -->
                     <button type="submit" name="register" class="btn-primary" style="margin-top: 8px;">
                         <i class="fas fa-user-plus"></i>
                         <span>注册</span>
                     </button>
                 </form>
 
+                <!-- 登录链接 -->
                 <div class="mt-6 text-center">
                     <p class="text-sm" style="color: var(--text-secondary);">已有账号？
                         <a href="login.php" class="font-medium hover:underline" style="color: var(--primary);">立即登录</a>
@@ -742,6 +731,7 @@ $_SESSION['captcha'] = generateCaptcha(4);
                 </div>
             </div>
 
+            <!-- Footer -->
             <p class="text-center text-xs mt-6" style="color: var(--text-secondary); opacity: 0.5;">
                 &copy; <?php echo date('Y'); ?> <?php echo htmlspecialchars($config['site_name']); ?>. All rights reserved.
             </p>

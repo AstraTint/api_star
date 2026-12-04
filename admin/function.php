@@ -20,7 +20,7 @@ session_start();
 // 后台安全常量
 define('IN_ADMIN', true);
 // 引入前台数据库配置，保持统一
-require_once '../function.php';
+require_once __DIR__ . '/../function.php';
 
 /**
  * 登录验证：未登录自动跳转到登录页
@@ -51,4 +51,13 @@ function passwordVerify($password, $hash) {
     return password_verify($password, $hash);
 }
 
-?>
+/* ==================== 管理员操作日志（2026-12-04 接入） ====================
+ * 项目里本来就有 admin_logs 表 / writeAdminLog() / logs.php，
+ * 但没有任何地方调用写入函数，所以日志一直是空的。
+ * 这里引入 inc/oplog.php，用 shutdown 钩子自动记录每一次「会改数据」的后台操作：
+ *   - POST 请求
+ *   - 带 action 参数的 GET（如 ?action=delete&id=1）
+ * 纯浏览不记录，避免刷屏。
+ */
+require_once __DIR__ . '/../inc/oplog.php';
+oplog_boot();

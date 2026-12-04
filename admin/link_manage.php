@@ -4,7 +4,7 @@ checkLogin();
 $admin_success_msg = $_SESSION['admin_success_msg'] ?? '';
 if (isset($_SESSION['admin_success_msg'])) unset($_SESSION['admin_success_msg']);
 
-// AJAX 内嵌接口
+// ====== AJAX 内嵌接口：处理审核/拒绝/删除 ======
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_action'])) {
     header('Content-Type: application/json; charset=utf-8');
     $action = $_POST['ajax_action'];
@@ -51,6 +51,7 @@ $approved_count = 0;
 $rejected_count = 0;
 
 if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
+    // 获取各状态数量
     $count_result = mysqli_query($conn, "SELECT status, COUNT(*) as cnt FROM friend_links GROUP BY status");
     while ($row = mysqli_fetch_assoc($count_result)) {
         if ($row['status'] == 0) $pending_count = $row['cnt'];
@@ -58,6 +59,7 @@ if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
         elseif ($row['status'] == 2) $rejected_count = $row['cnt'];
     }
     
+    // 加载所有友链
     $result = mysqli_query($conn, "SELECT * FROM friend_links ORDER BY 
         CASE status 
             WHEN 0 THEN 0 
@@ -123,6 +125,7 @@ if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
     </style>
     <?php endif; ?>
 
+    <!-- 统计卡片 -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="glass-card glass-card-hover rounded-2xl p-5">
             <div class="flex items-center justify-between">
@@ -170,6 +173,7 @@ if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
         </div>
     </div>
 
+    <!-- 筛选记录 -->
     <div class="glass-card rounded-2xl p-4 sm:p-6">
         <div class="flex items-center gap-2 mb-4">
             <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: var(--primary-light);">
@@ -201,6 +205,7 @@ if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
         <p id="linkFilterResult" class="mt-3 text-xs hidden" style="color: var(--text-secondary);">找到 <span id="linkFilterCount" class="font-medium" style="color: var(--primary);">0</span> 条记录</p>
     </div>
 
+    <!-- 友链列表 -->
     <div class="glass-card rounded-2xl overflow-hidden">
         <?php if (empty($list)): ?>
             <div class="p-12 text-center">
@@ -213,6 +218,7 @@ if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
                 </a>
             </div>
         <?php else: ?>
+            <!-- 桌面端表格 -->
             <div class="hidden md:block overflow-x-auto">
                 <table class="data-table">
                     <thead>
@@ -326,6 +332,7 @@ if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
                 </table>
             </div>
             
+            <!-- 移动端卡片式布局 -->
             <div class="md:hidden divide-y" style="border-color: var(--border-color);">
                 <?php $index = 1; foreach ($list as $item): 
                     $status_class = '';
@@ -399,8 +406,10 @@ if (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) {
 </div>
 
 <script>
+// 当前状态筛选值
 let currentLinkStatus = -1;
 
+// 关键词+状态联合筛选
 function filterLinkList() {
     const text = document.getElementById('linkSearchInput').value.toLowerCase().trim();
     const items = document.querySelectorAll('.link-item');
@@ -430,6 +439,7 @@ function filterLinkList() {
 function resetLinkFilter() {
     document.getElementById('linkSearchInput').value = '';
     currentLinkStatus = -1;
+    // 重置状态按钮样式
     const buttons = document.querySelectorAll('.link-filter-btn');
     buttons.forEach(btn => {
         const filterVal = btn.getAttribute('data-status-filter');
@@ -444,6 +454,7 @@ function resetLinkFilter() {
     filterLinkList();
 }
 
+// 状态筛选
 function filterLinkStatus(status) {
     currentLinkStatus = status;
     const items = document.querySelectorAll('.link-item');
@@ -455,6 +466,7 @@ function filterLinkStatus(status) {
         }
     });
 
+    // 更新按钮样式
     const buttons = document.querySelectorAll('.link-filter-btn');
     buttons.forEach(btn => {
         const filterVal = btn.getAttribute('data-status-filter');
@@ -510,11 +522,13 @@ function reviewLink(id, status) {
     .then(data => {
         if (data.success) {
             showMessage(data.message);
+            // 更新状态标签
             const statusBadges = document.querySelectorAll(`[data-link-status-id="${id}"]`);
             const statusHtml = status === 1
                 ? '<span class="badge badge-success"><i class="fas fa-check mr-1"></i>已通过</span>'
                 : '<span class="badge badge-secondary"><i class="fas fa-times mr-1"></i>已拒绝</span>';
             statusBadges.forEach(el => el.innerHTML = statusHtml);
+            // 隐藏审核按钮，保留编辑/访问/删除
             const actionBtns = document.querySelectorAll(`[data-link-actions-id="${id}"]`);
             const row = document.querySelector(`[data-link-row-id="${id}"]`);
             const linkUrl = row ? row.getAttribute('data-link-url') : '#';

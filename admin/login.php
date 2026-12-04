@@ -8,9 +8,78 @@ if (isset($_SESSION['admin_id'])) {
     exit;
 }
 
+
+/**
+ * 登录失败次数限制（2026-12-04 新增）
+ *
+ * 原来后台登录没有任何防护：实测连续 6 次错误密码，
+ * 每次都立刻返回"账号或密码错误"，可以无限暴力破解。
+ *
+ * 现在：同一 IP 15 分钟内失败 8 次 → 锁定 15 分钟。
+ * 计数文件放在 database 之外，避免被 web 访问。
+ */
+function loginAttemptFile() {
+    $dir = sys_get_temp_dir() . '/api_login_guard';
+    if (!is_dir($dir)) @mkdir($dir, 0700, true);
+    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    return $dir . '/' . md5($ip) . '.json';
+}
+
+function loginAttemptCheck() {
+    $f = loginAttemptFile();
+    if (!is_file($f)) return ['locked' => false, 'remain' => 0];
+    $d = @json_decode((string)@file_get_contents($f), true);
+    if (!is_array($d)) return ['locked' => false, 'remain' => 0];
+
+    $window = 900;   // 15 分钟统计窗口
+    $maxFail = 8;    // 最多失败 8 次
+    $now = time();
+
+    if ($now - (int)($d['first'] ?? 0) > $window) {
+        @unlink($f);
+        return ['locked' => false, 'remain' => 0];
+    }
+
+    if ((int)($d['count'] ?? 0) >= $maxFail) {
+        $remain = $window - ($now - (int)$d['first']);
+        if ($remain < 0) $remain = 0;
+        return ['locked' => true, 'remain' => $remain];
+    }
+    return ['locked' => false, 'remain' => 0];
+}
+
+function loginAttemptFail() {
+    $f = loginAttemptFile();
+    $d = ['first' => time(), 'count' => 0];
+    if (is_file($f)) {
+        $old = @json_decode((string)@file_get_contents($f), true);
+        if (is_array($old) && isset($old['first'], $old['count'])) {
+            $d = $old;
+            if (time() - (int)$d['first'] > 900) {   // 超窗口重置
+                $d = ['first' => time(), 'count' => 0];
+            }
+        }
+    }
+    $d['count'] = (int)$d['count'] + 1;
+    @file_put_contents($f, json_encode($d), LOCK_EX);
+}
+
+function loginAttemptReset() {
+    @unlink(loginAttemptFile());
+}
+
 // 处理登录提交
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // 先检查是否已被锁定
+    $__lock = loginAttemptCheck();
+    if ($__lock['locked']) {
+        $error = '登录失败次数过多，请 ' . ceil($__lock['remain'] / 60) . ' 分钟后再试';
+        if (function_exists('oplog')) {
+            oplog('登录后台', 'ip 已锁定', '尝试登录但处于锁定期', 0, $error);
+        }
+    } else {
+
     $username = trim($_POST['username'] ?? '');
     $password = trim($_POST['password'] ?? '');
     
@@ -33,17 +102,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mysqli_stmt_bind_param($update_stmt, 'ssi', $login_time, $login_ip, $admin['id']);
             mysqli_stmt_execute($update_stmt);
             
+            loginAttemptReset();
+            // 记录登录成功
+            if (function_exists('oplog')) {
+                oplog('登录后台', 'admin=' . $username, '登录成功', 1, '');
+            }
             header('Location: index.php');
             exit;
         } else {
+            loginAttemptFail();
+            // 记录登录失败（含爆破锁定）
+            if (function_exists('oplog')) {
+                oplog('登录后台', 'admin=' . $username, '账号或密码错误', 0, '登录失败');
+            }
+            $__lock = loginAttemptCheck();
             $error = '账号或密码错误';
+            if ($__lock['locked']) {
+                $error = '登录失败次数过多，请 ' . ceil($__lock['remain'] / 60) . ' 分钟后再试';
+            }
         }
+    }
     }
 }
 ?>
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" style="color-scheme: light;">
 <head>
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f8fafc">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>后台登录 - 繁星API管理系统</title>
@@ -64,12 +150,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             overflow: hidden;
         }
 
+        /* ====== 粒子画布 ====== */
         #particles {
             position: fixed;
             inset: 0;
             z-index: 0;
         }
 
+        /* ====== 背景光晕 ====== */
         .bg-glow {
             position: fixed;
             z-index: 1;
@@ -79,13 +167,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         .bg-glow-1 {
             width: 420px; height: 420px;
-            background: rgba(59,130,246,0.1);
+            background: rgba(99,102,241,0.1);
             top: -15%; left: -8%;
             animation: drift 18s ease-in-out infinite;
         }
         .bg-glow-2 {
             width: 350px; height: 350px;
-            background: rgba(59,130,246,0.08);
+            background: rgba(168,85,247,0.08);
             bottom: -10%; right: -5%;
             animation: drift 22s ease-in-out infinite reverse;
         }
@@ -103,6 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             66% { transform: translate(-20px, 15px) scale(0.95); }
         }
 
+        /* ====== 主容器 ====== */
         .main {
             position: relative;
             z-index: 10;
@@ -111,6 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             padding: 20px;
         }
 
+        /* ====== Logo 区 ====== */
         .logo-area {
             text-align: center;
             margin-bottom: 36px;
@@ -126,11 +216,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .logo-bg {
             width: 72px; height: 72px;
             border-radius: 20px;
-            background: linear-gradient(135deg, #3b82f6 0%, #3b82f6 50%, #a78bfa 100%);
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 8px 32px rgba(59,130,246,0.35), 0 2px 8px rgba(59,130,246,0.2);
+            box-shadow: 0 8px 32px rgba(99,102,241,0.35), 0 2px 8px rgba(99,102,241,0.2);
             animation: logoFloat 5s ease-in-out infinite;
             position: relative;
             z-index: 1;
@@ -148,7 +238,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             inset: -6px;
             border-radius: 24px;
             border: 1.5px solid transparent;
-            background: linear-gradient(135deg, rgba(59,130,246,0.4), rgba(59,130,246,0.2), transparent, rgba(59,130,246,0.3)) border-box;
+            background: linear-gradient(135deg, rgba(99,102,241,0.4), rgba(168,85,247,0.2), transparent, rgba(99,102,241,0.3)) border-box;
             -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
             -webkit-mask-composite: xor;
             mask-composite: exclude;
@@ -182,6 +272,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             letter-spacing: 2px;
         }
 
+        /* ====== 卡片 ====== */
         .card {
             position: relative;
             border-radius: 20px;
@@ -195,7 +286,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             inset: 0;
             border-radius: 20px;
             padding: 1.5px;
-            background: linear-gradient(135deg, rgba(59,130,246,0.4), rgba(59,130,246,0.15), rgba(59,130,246,0.25), rgba(59,130,246,0.1));
+            background: linear-gradient(135deg, rgba(99,102,241,0.4), rgba(139,92,246,0.15), rgba(99,102,241,0.25), rgba(168,85,247,0.1));
             -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
             -webkit-mask-composite: xor;
             mask-composite: exclude;
@@ -209,14 +300,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             padding: 32px 28px 28px;
         }
 
+        /* ====== 卡片装饰线 ====== */
         .card-inner::before {
             content: '';
             position: absolute;
             top: 0; left: 20%; right: 20%;
             height: 1px;
-            background: linear-gradient(90deg, transparent, rgba(59,130,246,0.4), rgba(59,130,246,0.3), transparent);
+            background: linear-gradient(90deg, transparent, rgba(99,102,241,0.4), rgba(168,85,247,0.3), transparent);
         }
 
+        /* ====== 表单 ====== */
         .field { margin-bottom: 20px; }
 
         .field-label {
@@ -258,9 +351,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .input-box input::placeholder { color: #334155; }
 
         .input-box input:focus {
-            border-color: rgba(59,130,246,0.5);
+            border-color: rgba(99,102,241,0.5);
             background: rgba(15,23,42,0.7);
-            box-shadow: 0 0 0 3px rgba(59,130,246,0.08), 0 4px 16px rgba(0,0,0,0.1);
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.08), 0 4px 16px rgba(0,0,0,0.1);
         }
 
         .input-box:focus-within .icon {
@@ -284,6 +377,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         .eye-btn:hover { color: #818cf8; }
 
+        /* ====== 错误 ====== */
         .err-box {
             display: flex;
             align-items: center;
@@ -306,6 +400,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             100% { transform: translateX(0); opacity: 1; }
         }
 
+        /* ====== 按钮 ====== */
         .submit {
             width: 100%;
             padding: 14px;
@@ -319,8 +414,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             cursor: pointer;
             position: relative;
             overflow: hidden;
-            background: linear-gradient(135deg, #3b82f6, #2563eb);
-            box-shadow: 0 4px 20px rgba(59,130,246,0.35);
+            background: linear-gradient(135deg, #6366f1, #7c3aed);
+            box-shadow: 0 4px 20px rgba(99,102,241,0.35);
             transition: all 0.3s;
             letter-spacing: 2px;
         }
@@ -336,7 +431,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         .submit:hover {
-            box-shadow: 0 6px 28px rgba(59,130,246,0.45);
+            box-shadow: 0 6px 28px rgba(99,102,241,0.45);
             transform: translateY(-2px);
         }
 
@@ -355,6 +450,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             box-shadow: none !important;
         }
 
+        /* ====== 底部 ====== */
         .footer {
             text-align: center;
             margin-top: 28px;
@@ -364,7 +460,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .footer-line {
             width: 40px; height: 2px;
             margin: 0 auto 12px;
-            background: linear-gradient(90deg, #3b82f6, #3b82f6);
+            background: linear-gradient(90deg, #6366f1, #8b5cf6);
             border-radius: 2px;
             opacity: 0.4;
         }
@@ -375,11 +471,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             letter-spacing: 1px;
         }
 
+        /* ====== 动画 ====== */
         @keyframes slideUp {
             from { opacity: 0; transform: translateY(20px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
+        /* ====== 响应式 ====== */
         @media (max-width: 480px) {
             .main { padding: 16px; }
             .card-inner { padding: 26px 22px 24px; }
@@ -391,13 +489,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </style>
 </head>
 <body>
+    <!-- 粒子 -->
     <canvas id="particles"></canvas>
 
+    <!-- 背景光晕 -->
     <div class="bg-glow bg-glow-1"></div>
     <div class="bg-glow bg-glow-2"></div>
     <div class="bg-glow bg-glow-3"></div>
 
+    <!-- 主体 -->
     <div class="main">
+        <!-- Logo -->
         <div class="logo-area">
             <div class="logo-wrap">
                 <div class="logo-bg">
@@ -409,6 +511,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="site-sub">管理后台</div>
         </div>
 
+        <!-- 卡片 -->
         <div class="card">
             <div class="card-border"></div>
             <div class="card-inner">
@@ -446,6 +549,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         </div>
 
+        <!-- 底部 -->
         <div class="footer">
             <div class="footer-line"></div>
             <span>繁星API管理系统</span>
@@ -453,6 +557,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 
     <script>
+    // ====== 粒子网络背景 ======
     (function() {
         const canvas = document.getElementById('particles');
         const ctx = canvas.getContext('2d');
@@ -491,7 +596,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 ctx.beginPath();
                 ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-                ctx.fillStyle = `rgba(59,130,246,${d.alpha})`;
+                ctx.fillStyle = `rgba(99,102,241,${d.alpha})`;
                 ctx.fill();
             }
 
@@ -506,7 +611,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ctx.beginPath();
                         ctx.moveTo(dots[i].x, dots[i].y);
                         ctx.lineTo(dots[j].x, dots[j].y);
-                        ctx.strokeStyle = `rgba(59,130,246,${opacity})`;
+                        ctx.strokeStyle = `rgba(99,102,241,${opacity})`;
                         ctx.lineWidth = 0.5;
                         ctx.stroke();
                     }
@@ -518,6 +623,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         draw();
     })();
 
+    // ====== 密码切换 ======
     function togglePw() {
         const inp = document.getElementById('pw');
         const icon = document.getElementById('eyeIcon');
@@ -530,6 +636,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    // ====== 提交 ======
     document.getElementById('loginForm').addEventListener('submit', function() {
         const btn = document.getElementById('submitBtn');
         const txt = document.getElementById('btnText');

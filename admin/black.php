@@ -4,6 +4,7 @@ checkLogin();
 $admin_success_msg = $_SESSION['admin_success_msg'] ?? '';
 if (isset($_SESSION['admin_success_msg'])) unset($_SESSION['admin_success_msg']);
 
+// 处理删除（解封）
 if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
     $id = intval($_GET['delete']);
     mysqli_query($conn, "DELETE FROM ip_blacklist WHERE id = {$id}");
@@ -12,6 +13,7 @@ if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
     exit;
 }
 
+// 处理添加拉黑
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ip'])) {
     $ip = trim($_POST['ip']);
     $reason = trim($_POST['reason']);
@@ -29,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ip'])) {
     exit;
 }
 
+// 获取黑名单列表
 $keyword = trim($_GET['keyword'] ?? '');
 $where = '';
 if ($keyword) {
@@ -86,6 +89,7 @@ while ($row = mysqli_fetch_assoc($result)) {
     </style>
     <?php endif; ?>
 
+    <!-- 黑名单列表 -->
     <div class="glass-card rounded-2xl overflow-hidden">
         <?php if (empty($list)): ?>
             <div class="p-12 text-center">
@@ -141,6 +145,7 @@ while ($row = mysqli_fetch_assoc($result)) {
     </div>
 </div>
 
+<!-- 添加拉黑弹窗 -->
 <div id="addModal" class="fixed inset-0 bg-black/40 z-50 hidden flex items-center justify-center">
     <div class="glass-card rounded-2xl w-full max-w-lg p-6 mx-4">
         <div class="flex justify-between items-center mb-4">

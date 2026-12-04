@@ -2,60 +2,8 @@
 error_reporting(0);
 ini_set('display_errors', 0);
 ini_set('display_startup_errors', 0);
+
 @ini_set('log_errors', 0);
-
-@ini_set('opcache.enable', '1');
-@ini_set('zlib.output_compression', '1');
-@ini_set('zlib.output_compression_level', '6');
-
-if (function_exists('ob_start') && ob_get_level() === 0) {
-    @ob_start();
-}
-
-if (!headers_sent() && !defined('SKIP_PERF_HEADERS')) {
-    if (function_exists('header_remove')) { @header_remove('X-Powered-By'); }
-    @header('X-Content-Type-Options: nosniff');
-    @header('Referrer-Policy: strict-origin-when-cross-origin');
-    @header('Cache-Control: no-cache, must-revalidate');
-    @header('Pragma: no-cache');
-
-    $request_uri = $_SERVER['REQUEST_URI'] ?? '';
-    if (preg_match('/\.(png|jpg|jpeg|gif|webp|svg|ico|css|js|woff2?|ttf|otf|eot)$/i', $request_uri)) {
-        $last_modified_time = @filemtime(ltrim(parse_url($request_uri, PHP_URL_PATH), '/'));
-        if ($last_modified_time) {
-            @header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $last_modified_time) . ' GMT');
-        }
-        @header('ETag: "' . md5($request_uri . ($last_modified_time ?: '')) . '"');
-        @header('Cache-Control: public, max-age=2592000');
-        $if_none_match = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
-        $if_modified_since = $_SERVER['HTTP_IF_MODIFIED_SINCE'] ?? '';
-        $etag_value = '"' . md5($request_uri . ($last_modified_time ?: '')) . '"';
-        $last_modified_str = $last_modified_time ? gmdate('D, d M Y H:i:s', $last_modified_time) . ' GMT' : '';
-        if (($if_none_match && $if_none_match === $etag_value) ||
-            ($if_modified_since && $last_modified_str && strtotime($if_modified_since) >= $last_modified_time)) {
-            http_response_code(304);
-            exit;
-        }
-    }
-}
-
-@ini_set('upload_max_filesize', '10M');
-@ini_set('post_max_size', '12M');
-@ini_set('max_input_time', '300');
-@ini_set('max_execution_time', '300');
-@ini_set('memory_limit', '128M');
-
-function getUploadLimits() {
-    return [
-        'post_max_size'      => ini_get('post_max_size'),
-        'upload_max_filesize'=> ini_get('upload_max_filesize'),
-        'max_file_uploads'   => ini_get('max_file_uploads'),
-        'max_input_time'     => ini_get('max_input_time'),
-        'memory_limit'       => ini_get('memory_limit'),
-    ];
-}
-
-
 
 require_once "functions.php";
 require_once "config.php";
@@ -64,17 +12,12 @@ header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Cookie");
 
-// ==================== 数据库配置（部署时必须修改以下信息） ====================
-// DB_HOST     数据库地址（本地填 127.0.0.1；远程数据库填服务器 IP 或域名）
-// DB_NAME     数据库名（需先在 MySQL 中创建并授权，建议命名 api）
-// DB_USER     数据库用户名（建议为本项目单独创建账号，不要使用 root）
-// DB_PASS     数据库密码（请填写一个强密码，切勿留空或提交到公开仓库）
-// DB_CHARSET  字符集（utf8mb4 支持 emoji，请勿修改）
-define('DB_HOST', '127.0.0.1');
-define('DB_NAME', '');
-define('DB_USER', '');
-define('DB_PASS', '');
-define('DB_CHARSET', 'utf8mb4');
+// 数据库配置
+define('DB_HOST', '127.0.0.1');      // 数据库主机
+define('DB_NAME', '');       // 数据库名
+define('DB_USER', '');       // 数据库用户名
+define('DB_PASS', '');               // 数据库密码 ← 安装时填写
+define('DB_CHARSET', 'utf8mb4');     // 字符集
 
 $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 if (!$conn) {
@@ -83,7 +26,7 @@ if (!$conn) {
 } else {
     mysqli_set_charset($conn, DB_CHARSET);
     define('DB_CONNECT_ERROR', false);
-
+    
     $create_log_table_sql = "CREATE TABLE IF NOT EXISTS `admin_logs` (
         `id` int(11) NOT NULL AUTO_INCREMENT,
         `admin_id` int(11) NOT NULL COMMENT '管理员ID',
@@ -101,14 +44,10 @@ if (!$conn) {
         KEY `idx_created_at` (`created_at`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='管理员操作日志表';";
     mysqli_query($conn, $create_log_table_sql);
-    
-    // 数据库连接成功后加载站点配置
-    getConfig();
 }
 
 define('JSON_OPTIONS', JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
-// IP 访问锁定系统（含数据库黑名单）
 function ipLock() {
     global $conn;
     
@@ -116,6 +55,7 @@ function ipLock() {
         return;
     }
     
+    // 配置
     $max_attempts = 10;    // 最大允许失败次数
     $lock_minutes  = 15;   // 锁定分钟
     $clean_minutes = 60;   // 自动清理过期记录
@@ -126,12 +66,12 @@ function ipLock() {
     mysqli_query($conn, "DELETE FROM ip_blacklist WHERE expire_at IS NOT NULL AND expire_at < $now");
 
     $stmt = mysqli_prepare($conn, "SELECT * FROM ip_blacklist WHERE ip = ?");
-    if (!$stmt) return;
+    if (!$stmt) return; // 预处理失败时直接返回
     
     mysqli_stmt_bind_param($stmt, "s", $ip);
     mysqli_stmt_execute($stmt);
     $result = mysqli_stmt_get_result($stmt);
-    if (!$result) return;
+    if (!$result) return; // 查询失败时直接返回
     
     $black = mysqli_fetch_assoc($result);
     if ($black) {
@@ -153,17 +93,16 @@ function ipLock() {
     mysqli_query($conn, "DELETE FROM ip_lock WHERE attempt_time < $clean_expire");
 
     $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS cnt FROM ip_lock WHERE ip = ? AND attempt_time > ?");
-    if (!$stmt) return;
+    if (!$stmt) return; // 预处理失败时直接返回
     
     mysqli_stmt_bind_param($stmt, "si", $ip, $lock_expire);
     mysqli_stmt_execute($stmt);
     $res = mysqli_stmt_get_result($stmt);
-    if (!$res) return;
+    if (!$res) return; // 查询失败时直接返回
     
     $row = mysqli_fetch_assoc($res);
     $attempts = (int)$row['cnt'];
 
-    // 超过次数则锁定
     if ($attempts >= $max_attempts) {
         echo_json([
             'code' => -1,
@@ -172,7 +111,6 @@ function ipLock() {
     }
 }
 
-// 记录一次失败（登录失败/接口失败时调用）
 function addIpFail() {
     global $conn;
     $ip = getClientIp();
@@ -180,7 +118,9 @@ function addIpFail() {
     mysqli_query($conn, "INSERT INTO ip_lock (ip, attempt_time) VALUES ('$ip', $now)");
 }
 
-// 手动添加到黑名单（$expire 过期秒数，0为永久）
+// @param string $ip IP地址
+// @param string $reason 原因
+// @param int $expire 过期时间（秒），0为永久
 function addToBlacklist($ip, $reason = '', $expire = 0) {
     global $conn;
     
@@ -203,7 +143,6 @@ function addToBlacklist($ip, $reason = '', $expire = 0) {
     return mysqli_stmt_execute($stmt);
 }
 
-// 从黑名单移除
 function removeFromBlacklist($ip) {
     global $conn;
     $stmt = mysqli_prepare($conn, "DELETE FROM ip_blacklist WHERE ip = ?");
@@ -211,8 +150,13 @@ function removeFromBlacklist($ip) {
     return mysqli_stmt_execute($stmt);
 }
 
-// 获取真实客户端 IP
+require_once __DIR__ . '/inc/oplog.php';
+
 function getClientIp() {
+    if (function_exists('oplog_client_ip')) {
+        $__i = oplog_client_ip();
+        return $__i['real_ip'];
+    }
     if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
         $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
         foreach ($ips as $ip) {
@@ -253,9 +197,6 @@ function getClientIp() {
     return '0.0.0.0';
 }
 
-
-
-// 防爬虫保护检查：频率限制 + 单日全局上限
 function checkAntiCrawler() {
     global $config;
 
@@ -263,7 +204,6 @@ function checkAntiCrawler() {
 
     $ip = getClientIp();
 
-    // 白名单检查
     $whitelist = trim($config['anti_crawler_whitelist'] ?? '');
     if (!empty($whitelist)) {
         $whitelist_ips = array_filter(array_map('trim', explode("\n", $whitelist)));
@@ -273,7 +213,6 @@ function checkAntiCrawler() {
     $cache_dir = __DIR__ . '/cache';
     if (!is_dir($cache_dir)) @mkdir($cache_dir, 0755, true);
 
-    // 1. 单日全局调用上限
     $daily_limit = intval($config['anti_crawler_daily_limit'] ?? 0);
     if ($daily_limit > 0) {
         $today = date('Y-m-d');
@@ -291,7 +230,6 @@ function checkAntiCrawler() {
         }
     }
 
-    // 2. 单 IP 频率限制（每秒）
     $rate = max(1, intval($config['anti_crawler_rate'] ?? 30));
     $rate_file = $cache_dir . '/rate_' . md5($ip) . '.txt';
 
@@ -313,16 +251,9 @@ function checkAntiCrawler() {
     @file_put_contents($rate_file, json_encode($data));
 }
 
-
-/**
- * API调用统计函数
- * @param int $api_id 接口ID
- * @return bool
- */
 function addCount($api_id, $tf = true, $apikey = '') {
     global $conn;
 
-    // 如果 $tf = true，就先校验接口是否下架
     if ($tf) {
         checkApiStatus($api_id);
     }
@@ -334,7 +265,6 @@ function addCount($api_id, $tf = true, $apikey = '') {
     if (DB_CONNECT_ERROR || !$conn) return false;
     $api_id = intval($api_id);
 
-    // 简单的请求去重：同一 IP 同一秒同一接口只记一次
     $ip = getClientIp();
     $dedupKey = md5($ip . '_' . $api_id . '_' . time());
     $dedupFile = sys_get_temp_dir() . '/api_dedup_' . $dedupKey . '.lock';
@@ -361,7 +291,6 @@ function addCount($api_id, $tf = true, $apikey = '') {
         mysqli_stmt_execute($insert_stmt);
     }
     
-    // 记录API调用详情（含用户身份）
     $ip = getClientIp();
     $log_qq = '';
     $log_uid = null;
@@ -384,14 +313,8 @@ function addCount($api_id, $tf = true, $apikey = '') {
     return true;
 }
 
-/**
- * 获取API详情
- * @param int $api_id
- * @return array|null
- */
 function getApiInfo($api_id) {
     global $conn;
-    // 数据库不可用直接返回空
     if (DB_CONNECT_ERROR || !$conn) {
         return null;
     }
@@ -405,11 +328,6 @@ function getApiInfo($api_id) {
     return $info ?: null;
 }
 
-
-/**
- * 获取所有启用的API
- * @return array
- */
 function getEnabledApi() {
     global $conn;
     $result = mysqli_query($conn, "SELECT * FROM api_list WHERE status = 1 ORDER BY id DESC");
@@ -420,10 +338,6 @@ function getEnabledApi() {
     return $list;
 }
 
-/**
- * 获取所有的API
- * @return array
- */
 function getAllApi() {
     global $conn;
     $result = mysqli_query($conn, "SELECT * FROM api_list ORDER BY id DESC");
@@ -434,22 +348,15 @@ function getAllApi() {
     return $list;
 }
 
-/**
- * 获取API统计数据
- * @param int $api_id
- * @return array
- */
 function getApiStats($api_id) {
     global $conn;
     $api_id = intval($api_id);
     
-    // 总调用次数
     $total_stmt = mysqli_prepare($conn, "SELECT SUM(call_count) AS total FROM api_count WHERE api_id = ?");
     mysqli_stmt_bind_param($total_stmt, 'i', $api_id);
     mysqli_stmt_execute($total_stmt);
     $total = mysqli_fetch_assoc(mysqli_stmt_get_result($total_stmt))['total'] ?? 0;
     
-    // 今日调用次数
     $today = date('Y-m-d');
     $today_stmt = mysqli_prepare($conn, "SELECT call_count AS today FROM api_count WHERE api_id = ? AND call_date = ?");
     mysqli_stmt_bind_param($today_stmt, 'is', $api_id, $today);
@@ -462,16 +369,11 @@ function getApiStats($api_id) {
     ];
 }
 
-/**
- * 获取所有启用的友链
- * @return array
- */
 function getFriendLinks() {
     global $conn;
     $result = mysqli_query($conn, "SELECT * FROM friend_links WHERE status = 1 ORDER BY sort ASC, id DESC");
     $links = [];
     while ($row = mysqli_fetch_assoc($result)) {
-        // 自动补全URL协议头，防止跳转到相对路径
         if (!empty($row['url']) && !preg_match('/^https?:\/\//i', $row['url'])) {
             $row['url'] = 'https://' . $row['url'];
         }
@@ -480,14 +382,6 @@ function getFriendLinks() {
     return $links;
 }
 
-/**
- * 设置API缓存
- * @param int $api_id 接口ID
- * @param string $cache_key 缓存键
- * @param string $cache_content 缓存内容
- * @param int $expire 过期时间（秒），默认1小时
- * @return bool
- */
 function setCache($api_id, $cache_key, $cache_content, $expire = 3600) {
     global $conn;
     $api_id = intval($api_id);
@@ -500,12 +394,6 @@ function setCache($api_id, $cache_key, $cache_content, $expire = 3600) {
     return mysqli_stmt_execute($stmt);
 }
 
-/**
- * 获取API缓存
- * @param int $api_id 接口ID
- * @param string $cache_key 缓存键
- * @return string|false 缓存内容，过期/不存在返回false
- */
 function getCache($api_id, $cache_key) {
     global $conn;
     $api_id = intval($api_id);
@@ -518,7 +406,6 @@ function getCache($api_id, $cache_key) {
     $row = mysqli_fetch_assoc($result);
     
     if (!$row || $row['expire_time'] < time()) {
-        // 不存在或已过期，删除过期数据
         if ($row) {
             $delete_stmt = mysqli_prepare($conn, "DELETE FROM api_cache WHERE api_id = ? AND cache_key = ?");
             mysqli_stmt_bind_param($delete_stmt, 'is', $api_id, $cache_key);
@@ -529,12 +416,6 @@ function getCache($api_id, $cache_key) {
     return $row['cache_content'];
 }
 
-/**
- * 删除API缓存
- * @param int $api_id
- * @param string $cache_key
- * @return bool
- */
 function deleteCache($api_id, $cache_key) {
     global $conn;
     $api_id = intval($api_id);
@@ -544,14 +425,6 @@ function deleteCache($api_id, $cache_key) {
     return mysqli_stmt_execute($stmt);
 }
 
-/**
- * 统一接口响应输出
- * @param int $code 响应码（0=成功，负数=失败）
- * @param string $msg 响应提示
- * @param array $data 响应数据
- * @param array $extra 额外扩展字段
- * @return void 直接输出JSON并终止程序
- */
 function apiResponse($code, $msg, $data = [], $extra = [])
 {
     $response = array_merge([
@@ -563,7 +436,6 @@ function apiResponse($code, $msg, $data = [], $extra = [])
     exit;
 }
 
-//Curl请求，参数：地址，方法，头，参数
 function curl($url, $method, $headers, $params){
     if (is_array($params)) {
         $requestString = http_build_query($params);
@@ -575,7 +447,6 @@ function curl($url, $method, $headers, $params){
     } elseif (!is_array($headers)) {
         parse_str($headers,$headers);
     }
-    // setting the curl parameters.
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $url);
     curl_setopt($ch, CURLOPT_VERBOSE, 1);
@@ -602,7 +473,6 @@ function curl($url, $method, $headers, $params){
     }
     return $response;
 } 
-//格式化输出
 function echo_json($data, $options = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-cache, no-store, must-revalidate');
@@ -622,7 +492,6 @@ $requestUrl = $targetUrl;
 if (!empty($queryString)) {
     $requestUrl .= '?' . $queryString;
 }
-// exit($requestUrl);
 $ch = curl_init($requestUrl);
 curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -639,7 +508,6 @@ foreach ($headers as $key => $value) {
 curl_setopt($ch, CURLOPT_HTTPHEADER, $curlHeaders);
 curl_setopt($ch, CURLOPT_ENCODING, '');
 
-
 if ($method === 'POST' || $method === 'PUT' || $method === 'PATCH') {
     curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
 }
@@ -649,55 +517,22 @@ curl_close($ch);
    return [$response,$httpCode];
 }
 
-/**
- * 数据验证类方法
- */
-
-/**
- * 验证邮箱格式
- * @param string $email 邮箱地址
- * @return bool 是否有效
- */
 function isValidEmail($email) {
     return filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
 }
 
-/**
- * 验证手机号格式（中国大陆）
- * @param string $phone 手机号
- * @return bool 是否有效
- */
 function isValidPhone($phone) {
     return preg_match('/^1[3-9]\d{9}$/', $phone) === 1;
 }
 
-/**
- * 验证URL格式
- * @param string $url URL地址
- * @return bool 是否有效
- */
 function isValidUrl($url) {
     return filter_var($url, FILTER_VALIDATE_URL) !== false;
 }
 
-/**
- * 验证IP地址格式
- * @param string $ip IP地址
- * @return bool 是否有效
- */
 function isValidIp($ip) {
     return filter_var($ip, FILTER_VALIDATE_IP) !== false;
 }
 
-/**
- * 安全处理方法
- */
-
-/**
- * 增强的XSS过滤
- * @param string $str 待过滤字符串
- * @return string 过滤后的字符串
- */
 function xssFilter($str) {
     if (is_array($str)) {
         return array_map('xssFilter', $str);
@@ -705,31 +540,14 @@ function xssFilter($str) {
     return htmlspecialchars($str, ENT_QUOTES, 'UTF-8');
 }
 
-/**
- * 生成安全的密码哈希
- * @param string $password 原始密码
- * @return string 密码哈希
- */
 function generatePasswordHash($password) {
     return password_hash($password, PASSWORD_DEFAULT);
 }
 
-/**
- * 验证密码哈希
- * @param string $password 原始密码
- * @param string $hash 密码哈希
- * @return bool 是否匹配
- */
 function verifyPasswordHash($password, $hash) {
     return password_verify($password, $hash);
 }
 
-/**
- * 生成随机字符串
- * @param int $length 字符串长度
- * @param string $chars 字符集
- * @return string 随机字符串
- */
 function generateRandomString($length = 16, $chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') {
     $charsLength = strlen($chars);
     $randomString = '';
@@ -739,16 +557,6 @@ function generateRandomString($length = 16, $chars = 'abcdefghijklmnopqrstuvwxyz
     return $randomString;
 }
 
-/**
- * 日期时间处理方法
- */
-
-/**
- * 格式化日期时间
- * @param string|int $timestamp 时间戳或日期字符串
- * @param string $format 格式化模板
- * @return string 格式化后的日期时间
- */
 function formatDateTime($timestamp = null, $format = 'Y-m-d H:i:s') {
     if ($timestamp === null) {
         $timestamp = time();
@@ -758,12 +566,6 @@ function formatDateTime($timestamp = null, $format = 'Y-m-d H:i:s') {
     return date($format, $timestamp);
 }
 
-/**
- * 计算时间差
- * @param string|int $startTime 开始时间
- * @param string|int $endTime 结束时间
- * @return array 时间差数组
- */
 function getTimeDiff($startTime, $endTime = null) {
     if ($endTime === null) {
         $endTime = time();
@@ -787,24 +589,10 @@ function getTimeDiff($startTime, $endTime = null) {
     ];
 }
 
-/**
- * 数组处理方法
- */
-
-/**
- * 数组深拷贝
- * @param array $array 原数组
- * @return array 拷贝后的数组
- */
 function arrayDeepCopy($array) {
     return json_decode(json_encode($array), true);
 }
 
-/**
- * 数组扁平化
- * @param array $array 多维数组
- * @return array 一维数组
- */
 function arrayFlatten($array) {
     $result = [];
     foreach ($array as $item) {
@@ -817,11 +605,6 @@ function arrayFlatten($array) {
     return $result;
 }
 
-/**
- * 数组去重（保持键值关联）
- * @param array $array 原数组
- * @return array 去重后的数组
- */
 function arrayUniqueAssoc($array) {
     $seen = [];
     $result = [];
@@ -835,16 +618,6 @@ function arrayUniqueAssoc($array) {
     return $result;
 }
 
-/**
- * 文件处理方法
- */
-
-/**
- * 格式化文件大小
- * @param int $bytes 字节数
- * @param int $precision 小数位数
- * @return string 格式化后的大小
- */
 function formatFileSize($bytes, $precision = 2) {
     $units = ['B', 'KB', 'MB', 'GB', 'TB'];
     $size = abs($bytes);
@@ -858,13 +631,6 @@ function formatFileSize($bytes, $precision = 2) {
     return round($size, $precision) . ' ' . $units[$unitIndex];
 }
 
-/**
- * 验证文件上传
- * @param array $file $_FILES数组元素
- * @param array $allowedTypes 允许的MIME类型
- * @param int $maxSize 最大文件大小（字节）
- * @return array 验证结果
- */
 function validateFileUpload($file, $allowedTypes = [], $maxSize = 2097152) {
     if ($file['error'] !== UPLOAD_ERR_OK) {
         $errorMessages = [
@@ -906,15 +672,6 @@ function validateFileUpload($file, $allowedTypes = [], $maxSize = 2097152) {
     ];
 }
 
-/**
- * 网络相关方法
- */
-
-/**
- * 解析URL获取参数
- * @param string $url URL地址
- * @return array URL参数数组
- */
 function parseUrlParams($url) {
     $params = [];
     $urlParts = parse_url($url);
@@ -924,17 +681,6 @@ function parseUrlParams($url) {
     return $params;
 }
 
-/**
- * 字符串处理方法
- */
-
-/**
- * 截断字符串（支持UTF-8）
- * @param string $str 原始字符串
- * @param int $length 最大长度
- * @param string $suffix 后缀
- * @return string 截断后的字符串
- */
 function truncateString($str, $length = 100, $suffix = '...') {
     if (mb_strlen($str, 'UTF-8') <= $length) {
         return $str;
@@ -942,11 +688,6 @@ function truncateString($str, $length = 100, $suffix = '...') {
     return mb_substr($str, 0, $length, 'UTF-8') . $suffix;
 }
 
-/**
- * 生成友好的文件名称
- * @param string $originalName 原始文件名
- * @return string 友好的文件名
- */
 function generateFriendlyFileName($originalName) {
     $ext = pathinfo($originalName, PATHINFO_EXTENSION);
     $name = pathinfo($originalName, PATHINFO_FILENAME);
@@ -960,10 +701,6 @@ function generateFriendlyFileName($originalName) {
     }
     return "{$name}_{$timestamp}_{$random}";
 }
-
-/**
- * 加密解密方法
- */
 
 /**
  * 使用 AES-256-GCM 加密字符串
@@ -1040,11 +777,6 @@ function simpleDecrypt($str, $key = null) {
     );
 }
 
-/**
- * 搜索API接口（名称、简介、地址模糊搜索），只搜索启用的
- * @param string $keyword 搜索关键词
- * @return array
- */
 function searchEnabledApi($keyword) {
     global $conn;
     $keyword = mysqli_real_escape_string($conn, $keyword);
@@ -1067,12 +799,6 @@ function searchEnabledApi($keyword) {
     return $list;
 }
 
-
-/**
- * 搜索API接口（名称、简介、地址模糊搜索）
- * @param string $keyword 搜索关键词
- * @return array
- */
 function searchApi($keyword) {
     global $conn;
     $keyword = mysqli_real_escape_string($conn, $keyword);
@@ -1094,11 +820,9 @@ function searchApi($keyword) {
     return $list;
 }
 
-
 function checkApiStatus($api_id) {
     global $conn;
     
-    // 数据库异常直接允许访问
     if (DB_CONNECT_ERROR || !$conn) {
         return true;
     }
@@ -1111,7 +835,6 @@ function checkApiStatus($api_id) {
     $api = mysqli_fetch_assoc($res);
     mysqli_stmt_close($stmt);
     
-    // 接口不存在
     if (!$api) {
         header('Content-Type: application/json; charset=utf-8');
         echo_json([
@@ -1120,16 +843,14 @@ function checkApiStatus($api_id) {
         ]);
     } 
     
-    // 状态=0（下架）
     if ($api['status'] === 0) {
         header('Content-Type: application/json; charset=utf-8');
         echo_json([
             'code' => -2,
-            'msg'  => '接口已下架，有问题请联系站长QQ: 1431136407'
+            'msg'  => '接口已下架，有问题请联系站长'
         ]);
     }
     
-    // 状态=2（需要apikey）
     if ($api['status'] === 2) {
         $apikey = trim($_GET["apikey"] ?? "");
         if (!empty($apikey) && checkApiKey($apikey)) {
@@ -1138,12 +859,11 @@ function checkApiStatus($api_id) {
         header('Content-Type: application/json; charset=utf-8');
         echo_json([
             'code' => -2,
-            'msg'  => '接口需要apikey才能调用，有需要请联系站长QQ: 1431136407'
+            'msg'  => '接口需要apikey才能调用，有需要请联系站长'
         ]);
         return false;
     }
     
-    // 状态=3（赞助专属）
     if ($api['status'] === 3) {
         $apikey = trim($_GET["apikey"] ?? "");
         if (empty($apikey)) {
@@ -1165,16 +885,13 @@ function checkApiStatus($api_id) {
             return false;
         }
         
-        // 判断权限模式：按金额 或 按等级
         $level_mode = intval($api['sponsor_level_mode'] ?? 0);
         $levels_enabled = (getSponsorLevelsFromDB() && count(getSponsorLevelsFromDB()) > 0);
         
         if ($level_mode === 1 && $levels_enabled) {
-            // 按等级模式：检查用户等级是否达标
             $required_level_id = intval($api['sponsor_level_id'] ?? 0);
             if ($required_level_id > 0) {
                 $user_level = getUserSponsorLevelByAmount($sponsor_info['sponsor_amount']);
-                // 获取所需等级的最低金额
                 $required_level = null;
                 $all_levels = getSponsorLevelsFromDB();
                 foreach ($all_levels as $lv) {
@@ -1194,9 +911,7 @@ function checkApiStatus($api_id) {
                     }
                 }
             }
-            // 没有设置required_level_id时放行（管理员未指定等级要求）
         } else {
-            // 按金额模式（默认）
             $min_amount = floatval($api['sponsor_min_amount'] ?? 0);
             if ($min_amount > 0 && $sponsor_info['sponsor_amount'] < $min_amount) {
                 header('Content-Type: application/json; charset=utf-8');
@@ -1214,21 +929,12 @@ function checkApiStatus($api_id) {
     return true;
 }
 
-
-
-
-/**
- * 根据apikey获取用户赞助状态
- * @param string $apikey
- * @return array
- */
 function getUserSponsorStatus($apikey) {
     global $conn;
     if (!$conn || strlen($apikey) != 32) {
         return ['is_sponsor' => false, 'sponsor_amount' => 0, 'sponsor_level' => ''];
     }
 
-    // 通过apikey获取用户QQ
     $stmt = mysqli_prepare($conn, "SELECT qq, user_id FROM api_key WHERE api_key = ? AND status = 1");
     mysqli_stmt_bind_param($stmt, 's', $apikey);
     mysqli_stmt_execute($stmt);
@@ -1243,7 +949,6 @@ function getUserSponsorStatus($apikey) {
     $qq = $api_key_info['qq'];
     $user_id = $api_key_info['user_id'];
 
-    // 从user表获取赞助信息（权威数据源）
     $stmt = mysqli_prepare($conn, "SELECT is_sponsor, sponsor_amount, sponsor_level FROM user WHERE qq = ? OR id = ?");
     mysqli_stmt_bind_param($stmt, 'si', $qq, $user_id);
     mysqli_stmt_execute($stmt);
@@ -1253,7 +958,6 @@ function getUserSponsorStatus($apikey) {
 
     if ($user_info) {
         $amount = floatval($user_info['sponsor_amount'] ?? 0);
-        // 如果user表金额为0，尝试从sponsor表汇总（兼容老数据）
         if ($amount <= 0) {
             $stmt2 = mysqli_prepare($conn, "SELECT IFNULL(SUM(money), 0) as total FROM sponsor WHERE qq = ?");
             mysqli_stmt_bind_param($stmt2, 's', $qq);
@@ -1273,18 +977,12 @@ function getUserSponsorStatus($apikey) {
     return ['is_sponsor' => false, 'sponsor_amount' => 0, 'sponsor_level' => ''];
 }
 
-/**
- * 根据QQ号获取用户赞助状态
- * @param string $qq
- * @return array
- */
 function getUserSponsorStatusByQQ($qq) {
     global $conn;
     if (!$conn || empty($qq)) {
         return ['is_sponsor' => false, 'sponsor_amount' => 0, 'sponsor_level' => ''];
     }
     
-    // 优先从sponsor表获取赞助信息
     $stmt = mysqli_prepare($conn, "SELECT money FROM sponsor WHERE qq = ?");
     mysqli_stmt_bind_param($stmt, 's', $qq);
     mysqli_stmt_execute($stmt);
@@ -1303,7 +1001,6 @@ function getUserSponsorStatusByQQ($qq) {
         }
     }
     
-    // 从user表获取赞助信息
     $stmt = mysqli_prepare($conn, "SELECT is_sponsor, sponsor_amount, sponsor_level FROM user WHERE qq = ?");
     mysqli_stmt_bind_param($stmt, 's', $qq);
     mysqli_stmt_execute($stmt);
@@ -1322,12 +1019,6 @@ function getUserSponsorStatusByQQ($qq) {
     return ['is_sponsor' => false, 'sponsor_amount' => 0, 'sponsor_level' => ''];
 }
 
-
-/**
- * 生成随机验证码
- * @param int $length 验证码长度，默认4位
- * @return string
- */
 function generateCaptcha($length = 4) {
     $chars = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     $captcha = '';
@@ -1337,38 +1028,27 @@ function generateCaptcha($length = 4) {
     return $captcha;
 }
 
-/**
- * 生成验证码图片
- * @param string $captcha 验证码字符串
- * @return void
- */
 function createCaptchaImage($captcha) {
     $width = 120;
     $height = 40;
     
-    // 创建图像
     $image = imagecreatetruecolor($width, $height);
     
-    // 背景颜色（浅灰色）
     $bgColor = imagecolorallocate($image, 245, 245, 245);
     imagefill($image, 0, 0, $bgColor);
     
-    // 验证码颜色
     $textColor = imagecolorallocate($image, 0, 51, 102);
     
-    // 绘制干扰线
     for ($i = 0; $i < 4; $i++) {
         $lineColor = imagecolorallocate($image, mt_rand(150, 200), mt_rand(150, 200), mt_rand(150, 200));
         imageline($image, mt_rand(0, $width), mt_rand(0, $height), mt_rand(0, $width), mt_rand(0, $height), $lineColor);
     }
     
-    // 绘制干扰点
     for ($i = 0; $i < 30; $i++) {
         $pointColor = imagecolorallocate($image, mt_rand(100, 200), mt_rand(100, 200), mt_rand(100, 200));
         imagesetpixel($image, mt_rand(0, $width), mt_rand(0, $height), $pointColor);
     }
     
-    // 绘制验证码
     $fontSize = 18;
     $fontWidth = imagefontwidth($fontSize);
     $charWidth = ($width - 20) / strlen($captcha);
@@ -1380,18 +1060,11 @@ function createCaptchaImage($captcha) {
         imagestring($image, $fontSize, $x, $y - $fontSize, $captcha[$i], $textColor);
     }
     
-    // 输出图像
     header('Content-Type: image/png');
     imagepng($image);
     imagedestroy($image);
 }
 
-/**
- * 验证验证码是否正确
- * @param string $input 用户输入的验证码
- * @param string $tokenName session中的验证码键名
- * @return bool
- */
 function validateCaptcha($input, $tokenName = 'captcha') {
     if (empty($input) || empty($_SESSION[$tokenName])) {
         return false;
@@ -1399,16 +1072,10 @@ function validateCaptcha($input, $tokenName = 'captcha') {
     return strtoupper(trim($input)) === strtoupper($_SESSION[$tokenName]);
 }
 
-/**
- * 删除已验证的验证码（防止重复使用）
- * @param string $tokenName session中的验证码键名
- */
 function clearCaptcha($tokenName = 'captcha') {
     unset($_SESSION[$tokenName]);
 }
 
-
-// 用户表自动建表
 function initUserTable() {
     global $conn;
     if(!$conn) return false;
@@ -1431,7 +1098,6 @@ function initUserTable() {
     ");
 }
 
-// 检查表中是否存在指定字段
 function tableColumnExists($table, $column) {
     global $conn;
     if(!$conn) return false;
@@ -1444,7 +1110,6 @@ function tableColumnExists($table, $column) {
     return $exists;
 }
 
-// 更新用户表结构（添加新字段）
 function updateUserTable() {
     global $conn;
     if(!$conn) return false;
@@ -1463,7 +1128,6 @@ function updateUserTable() {
     }
 }
 
-// API Key自动建表
 function initApiKeyTable() {
     global $conn;
     if(!$conn) return false;
@@ -1484,13 +1148,11 @@ function initApiKeyTable() {
     ");
 }
 
-// 修复用户表结构（DATETIME -> TIMESTAMP）
 function fixUserTable() {
     global $conn;
     if(!$conn) return false;
     mysqli_query($conn, "ALTER TABLE user MODIFY COLUMN create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
     mysqli_query($conn, "ALTER TABLE user MODIFY COLUMN last_login_time TIMESTAMP NULL");
-    // 确保有is_sponsor和sponsor_amount字段
     $col1 = mysqli_query($conn, "SHOW COLUMNS FROM user LIKE 'is_sponsor'");
     if (mysqli_num_rows($col1) == 0) {
         mysqli_query($conn, "ALTER TABLE user ADD COLUMN `is_sponsor` TINYINT DEFAULT 0 COMMENT '是否赞助者：0否 1是'");
@@ -1499,14 +1161,38 @@ function fixUserTable() {
     if (mysqli_num_rows($col2) == 0) {
         mysqli_query($conn, "ALTER TABLE user ADD COLUMN `sponsor_amount` DECIMAL(10,2) DEFAULT 0 COMMENT '赞助金额'");
     }
-    // 确保有avatar字段
     $col3 = mysqli_query($conn, "SHOW COLUMNS FROM user LIKE 'avatar'");
     if (mysqli_num_rows($col3) == 0) {
         mysqli_query($conn, "ALTER TABLE user ADD COLUMN `avatar` VARCHAR(500) DEFAULT NULL COMMENT '用户头像URL'");
     }
+    @mysqli_query($conn, "CREATE TABLE IF NOT EXISTS `ticket` (
+        `id` INT(11) NOT NULL AUTO_INCREMENT,
+        `qq` VARCHAR(20) NOT NULL COMMENT '用户QQ号',
+        `nickname` VARCHAR(50) DEFAULT '' COMMENT '用户昵称',
+        `title` VARCHAR(200) NOT NULL COMMENT '工单标题',
+        `status` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '状态：0待处理 1处理中 2已关闭',
+        `last_reply_time` TIMESTAMP NULL DEFAULT NULL COMMENT '最后回复时间',
+        `last_reply_type` TINYINT(1) DEFAULT 0 COMMENT '最后回复者类型：0用户 1管理员',
+        `create_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+        PRIMARY KEY (`id`),
+        KEY `idx_qq` (`qq`),
+        KEY `idx_status` (`status`),
+        KEY `idx_last_reply_time` (`last_reply_time`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工单表'");
+
+    @mysqli_query($conn, "CREATE TABLE IF NOT EXISTS `ticket_message` (
+        `id` INT(11) NOT NULL AUTO_INCREMENT,
+        `ticket_id` INT(11) NOT NULL COMMENT '关联工单ID',
+        `type` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '发送者类型：0用户 1管理员',
+        `sender_name` VARCHAR(50) DEFAULT '' COMMENT '发送者名称',
+        `content` TEXT NOT NULL COMMENT '消息内容',
+        `create_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发送时间',
+        PRIMARY KEY (`id`),
+        KEY `idx_ticket_id` (`ticket_id`),
+        KEY `idx_create_time` (`create_time`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工单消息表'");
 }
 
-// 修复API Key表结构
 function fixApiKeyTable() {
     global $conn;
     if(!$conn) return false;
@@ -1515,7 +1201,6 @@ function fixApiKeyTable() {
     mysqli_query($conn, "ALTER TABLE api_key MODIFY COLUMN create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
 }
 
-// 确保api_list表有sponsor_min_amount字段
 function fixApiListTable() {
     global $conn;
     if(!$conn) return false;
@@ -1523,16 +1208,13 @@ function fixApiListTable() {
     if (mysqli_num_rows($col) == 0) {
         mysqli_query($conn, "ALTER TABLE api_list ADD COLUMN `sponsor_min_amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '最低赞助金额（状态3时生效）' AFTER `status`");
     }
-    // 添加赞助等级模式字段
     if (!tableColumnExists('api_list', 'sponsor_level_mode')) {
         @mysqli_query($conn, "ALTER TABLE api_list ADD COLUMN `sponsor_level_mode` TINYINT NOT NULL DEFAULT 0 COMMENT '0=按金额 1=按等级' AFTER `sponsor_min_amount`");
     }
-    // 添加所需赞助等级ID字段
     if (!tableColumnExists('api_list', 'sponsor_level_id')) {
         @mysqli_query($conn, "ALTER TABLE api_list ADD COLUMN `sponsor_level_id` INT(11) DEFAULT NULL COMMENT '所需等级ID（mode=1时生效）' AFTER `sponsor_level_mode`");
     }
 
-    // 确保api_call_log表有用户身份字段
     if (!tableColumnExists('api_call_log', 'apikey')) {
         @mysqli_query($conn, "ALTER TABLE api_call_log ADD COLUMN `apikey` VARCHAR(32) DEFAULT '' COMMENT '调用使用的apikey' AFTER `call_time`");
     }
@@ -1544,22 +1226,18 @@ function fixApiListTable() {
     }
 }
 
-// 更新赞助者表结构（添加qq字段，移除avatar字段）
 function updateSponsorTable() {
     global $conn;
     if(!$conn) return false;
 
-    // 添加 qq 字段
     if (!tableColumnExists('sponsor', 'qq')) {
         @mysqli_query($conn, "ALTER TABLE sponsor ADD `qq` VARCHAR(20) NOT NULL COMMENT 'QQ号' AFTER `id`");
     }
-    // 移除 avatar 字段
     if (tableColumnExists('sponsor', 'avatar')) {
         @mysqli_query($conn, "ALTER TABLE sponsor DROP COLUMN `avatar`");
     }
 }
 
-// 更新API Key表结构（添加新字段）
 function updateApiKeyTable() {
     global $conn;
     if(!$conn) return false;
@@ -1587,7 +1265,6 @@ function updateApiKeyTable() {
     }
 }
 
-// 更新api_list表结构（添加赞助相关字段）
 function updateApiListTable() {
     global $conn;
     if(!$conn) return false;
@@ -1597,7 +1274,6 @@ function updateApiListTable() {
     }
 }
 
-// 初始化反馈回复记录表
 function initFeedbackReplyTable() {
     global $conn;
     if(!$conn) return false;
@@ -1633,7 +1309,6 @@ function initMailConfigTable() {
             PRIMARY KEY (`id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='邮箱配置表';
     ");
-    // 确保有默认记录
     $check = @mysqli_query($conn, "SELECT id FROM mail_config WHERE id = 1");
     if ($check && mysqli_num_rows($check) == 0) {
         @mysqli_query($conn, "INSERT INTO mail_config (id) VALUES (1)");
@@ -1655,7 +1330,6 @@ function initSponsorLevelsTable() {
             PRIMARY KEY (`id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='赞助等级配置表';
     ");
-    // 如果表是空的，插入默认数据
     $check = @mysqli_query($conn, "SELECT COUNT(*) as cnt FROM sponsor_levels");
     if ($check) {
         $row = mysqli_fetch_assoc($check);
@@ -1664,12 +1338,11 @@ function initSponsorLevelsTable() {
                 ('铜牌赞助', 0.01, '#ea580c', 'fas fa-star', 1),
                 ('银牌赞助', 10.00, '#6b7280', 'fas fa-award', 2),
                 ('金牌赞助', 50.00, '#f59e0b', 'fas fa-medal', 3),
-                ('钻石赞助', 100.00, '#3b82f6', 'fas fa-gem', 4)");
+                ('钻石赞助', 100.00, '#8b5cf6', 'fas fa-gem', 4)");
         }
     }
 }
 
-// 获取所有赞助等级（按sort_order排序）
 function getSponsorLevelsFromDB() {
     global $conn;
     if(!$conn) return [];
@@ -1681,7 +1354,6 @@ function getSponsorLevelsFromDB() {
     return $levels;
 }
 
-// 获取用户的当前等级信息（根据金额匹配）
 function getUserSponsorLevelByAmount($amount) {
     $levels = getSponsorLevelsFromDB();
     $current = null;
@@ -1698,7 +1370,6 @@ function getUserSponsorLevelByAmount($amount) {
     return $current;
 }
 
-// 获取下一个等级
 function getNextSponsorLevel($amount) {
     $levels = getSponsorLevelsFromDB();
     foreach ($levels as $lv) {
@@ -1709,7 +1380,6 @@ function getNextSponsorLevel($amount) {
     return null;
 }
 
-// 简单的颜色加深函数
 function adjustColor($hex, $amount) {
     $hex = str_replace('#', '', $hex);
     $r = max(0, min(255, hexdec(substr($hex, 0, 2)) + $amount));
@@ -1718,7 +1388,6 @@ function adjustColor($hex, $amount) {
     return '#' . str_pad(dechex($r), 2, '0', STR_PAD_LEFT) . str_pad(dechex($g), 2, '0', STR_PAD_LEFT) . str_pad(dechex($b), 2, '0', STR_PAD_LEFT);
 }
 
-// 保存赞助等级（全量替换）
 function saveSponsorLevels($levels) {
     global $conn;
     if(!$conn) return false;
@@ -1780,7 +1449,6 @@ function saveMailConfig($data) {
     return $ok;
 }
 
-// 生成 32位小写 APIKey
 function createApiKey($qq, $reason = '') {
     global $conn;
     initApiKeyTable();
@@ -1800,12 +1468,10 @@ function createApiKey($qq, $reason = '') {
     return $key;
 }
 
-// 通过apikey获取用户数据（供API调用使用）
 function getUserDataByApiKey($apikey) {
     global $conn;
     if (!$conn || strlen($apikey) != 32) return null;
 
-    // 通过apikey获取qq和user_id
     $stmt = mysqli_prepare($conn, "SELECT qq, user_id FROM api_key WHERE api_key = ? AND status = 1");
     mysqli_stmt_bind_param($stmt, 's', $apikey);
     mysqli_stmt_execute($stmt);
@@ -1815,7 +1481,6 @@ function getUserDataByApiKey($apikey) {
 
     if (!$key_info) return null;
 
-    // 从user表获取完整数据
     $stmt2 = mysqli_prepare($conn, "SELECT id, email, nickname, qq, is_sponsor, sponsor_level, sponsor_amount, avatar, create_time FROM user WHERE qq = ? OR id = ? LIMIT 1");
     mysqli_stmt_bind_param($stmt2, 'si', $key_info['qq'], $key_info['user_id']);
     mysqli_stmt_execute($stmt2);
@@ -1825,7 +1490,6 @@ function getUserDataByApiKey($apikey) {
 
     if (!$user) return null;
 
-    // 获取用户的赞助等级名称
     $level = getUserSponsorLevelByAmount(floatval($user['sponsor_amount'] ?? 0));
     $user['sponsor_level_name'] = $level ? $level['name'] : '';
     $user['sponsor_level_color'] = $level ? $level['color'] : '';
@@ -1834,7 +1498,6 @@ function getUserDataByApiKey($apikey) {
     return $user;
 }
 
-// 验证 Key 是否有效（只验证审核通过的）
 function checkApiKey($key) {
     global $conn;
     if(!$conn || strlen($key)!=32) return false;
@@ -1848,10 +1511,10 @@ function checkApiKey($key) {
     return $ok;
 }
 
-// 发送邮件函数
 function sendEmail($to, $subject, $content) {
     global $config, $conn;
     
+    // 优先从数据库读取邮箱配置
     $mail_cfg = null;
     if ($conn) {
         $result = mysqli_query($conn, "SELECT * FROM mail_config WHERE id = 1 LIMIT 1");
@@ -1860,7 +1523,7 @@ function sendEmail($to, $subject, $content) {
         }
     }
     
-    // 数据库优先，其次 config.json
+    // 从数据库或 config.json 获取配置（数据库优先）
     $smtp_host = '';
     $smtp_port = 465;
     $smtp_user = '';
@@ -1874,6 +1537,7 @@ function sendEmail($to, $subject, $content) {
         $smtp_pass = $mail_cfg['smtp_pass'];
         $smtp_from = !empty($mail_cfg['smtp_from']) ? $mail_cfg['smtp_from'] : $smtp_user;
     } else {
+        // 兼容旧配置（config.json）
         $smtp_host = !empty($config['smtp_host']) ? $config['smtp_host'] : '';
         $smtp_port = !empty($config['smtp_port']) ? intval($config['smtp_port']) : 465;
         $smtp_user = !empty($config['smtp_user']) ? $config['smtp_user'] : '';
@@ -1881,6 +1545,9 @@ function sendEmail($to, $subject, $content) {
         $smtp_from = !empty($config['smtp_from']) ? $config['smtp_from'] : $smtp_user;
     }
     
+    error_log("邮件发送调试: Host=$smtp_host, Port=$smtp_port, User=$smtp_user, To=$to");
+    
+    // 如果没有配置SMTP，返回错误
     if (empty($smtp_host) || empty($smtp_user) || empty($smtp_pass)) {
         error_log("SMTP未配置");
         return ['success' => false, 'message' => 'SMTP未配置'];
@@ -1889,9 +1556,7 @@ function sendEmail($to, $subject, $content) {
     return sendEmailBySMTP($smtp_host, $smtp_port, $smtp_user, $smtp_pass, $smtp_from, $to, $subject, $content);
 }
 
-// 使用原生 socket 发送邮件
 function sendEmailBySMTP($host, $port, $user, $pass, $from, $to, $subject, $content) {
-    global $config;
     $errno = 0;
     $errstr = '';
     
@@ -1925,20 +1590,17 @@ function sendEmailBySMTP($host, $port, $user, $pass, $from, $to, $subject, $cont
     
     stream_set_timeout($socket, 30);
     
-    // 读取欢迎消息
     $response = fgets($socket, 1024);
     if (substr($response, 0, 3) != '220') {
         fclose($socket);
         return ['success' => false, 'message' => 'SMTP欢迎消息错误: ' . trim($response)];
     }
     
-    // EHLO
     fwrite($socket, "EHLO localhost\r\n");
     while ($line = fgets($socket, 1024)) {
         if (substr($line, 3, 1) == ' ') break;
     }
     
-    // AUTH LOGIN
     fwrite($socket, "AUTH LOGIN\r\n");
     $response = fgets($socket, 1024);
     if (substr($response, 0, 3) != '334') {
@@ -1946,7 +1608,6 @@ function sendEmailBySMTP($host, $port, $user, $pass, $from, $to, $subject, $cont
         return ['success' => false, 'message' => 'AUTH失败: ' . trim($response)];
     }
     
-    // 发送用户名
     fwrite($socket, base64_encode($user) . "\r\n");
     $response = fgets($socket, 1024);
     if (substr($response, 0, 3) != '334') {
@@ -1954,7 +1615,6 @@ function sendEmailBySMTP($host, $port, $user, $pass, $from, $to, $subject, $cont
         return ['success' => false, 'message' => '用户名错误: ' . trim($response)];
     }
     
-    // 发送密码
     fwrite($socket, base64_encode($pass) . "\r\n");
     $response = fgets($socket, 1024);
     if (substr($response, 0, 3) != '235') {
@@ -1962,19 +1622,15 @@ function sendEmailBySMTP($host, $port, $user, $pass, $from, $to, $subject, $cont
         return ['success' => false, 'message' => '认证失败: ' . trim($response)];
     }
     
-    // MAIL FROM
     fwrite($socket, "MAIL FROM:<" . $from . ">\r\n");
     $response = fgets($socket, 1024);
     
-    // RCPT TO
     fwrite($socket, "RCPT TO:<" . $to . ">\r\n");
     $response = fgets($socket, 1024);
     
-    // DATA
     fwrite($socket, "DATA\r\n");
     $response = fgets($socket, 1024);
     
-    // 邮件内容
     $boundary = md5(uniqid(time()));
     $from_name = !empty($config['smtp_from_name']) ? $config['smtp_from_name'] : ($config['site_name'] ?? 'API系统');
     $headers = "From: " . $from_name . " <" . $from . ">\r\n";
@@ -1990,7 +1646,6 @@ function sendEmailBySMTP($host, $port, $user, $pass, $from, $to, $subject, $cont
     fwrite($socket, $headers . $body . "\r\n.\r\n");
     $response = fgets($socket, 1024);
     
-    // QUIT
     fwrite($socket, "QUIT\r\n");
     fclose($socket);
     
@@ -2001,7 +1656,6 @@ function sendEmailBySMTP($host, $port, $user, $pass, $from, $to, $subject, $cont
     }
 }
 
-// 获取全部 Key
 function getAllApiKeys() {
     global $conn;
     initApiKeyTable();
@@ -2013,7 +1667,6 @@ function getAllApiKeys() {
     return $list;
 }
 
-// 删除 Key
 function deleteApiKey($key) {
     global $conn;
     if(!$conn) return false;
@@ -2023,7 +1676,6 @@ function deleteApiKey($key) {
     return mysqli_affected_rows($conn) > 0;
 }
 
-// 生成 CSRF Token
 function generateCsrfToken($tokenName = 'csrf_token') {
     if (isset($_SESSION[$tokenName])) {
         return $_SESSION[$tokenName];
@@ -2034,9 +1686,9 @@ function generateCsrfToken($tokenName = 'csrf_token') {
     return $token;
 }
 
-// 验证 CSRF Token（一次性使用）
 function validateCsrfToken($tokenName = 'csrf_token') {
     $requestToken = $_POST[$tokenName] ?? $_GET[$tokenName] ?? '';
+    
     $sessionToken = $_SESSION[$tokenName] ?? '';
     
     if (empty($requestToken) || empty($sessionToken)) {
@@ -2051,7 +1703,6 @@ function validateCsrfToken($tokenName = 'csrf_token') {
     return false;
 }
 
-// 验证 CSRF Token，失败时终止程序
 function checkCsrfToken($tokenName = 'csrf_token') {
     if (!validateCsrfToken($tokenName)) {
         http_response_code(403);
@@ -2063,19 +1714,21 @@ function checkCsrfToken($tokenName = 'csrf_token') {
     }
 }
 
-// 输出 CSRF Token 隐藏字段
 function csrfField($tokenName = 'csrf_token') {
     $token = generateCsrfToken($tokenName);
     return '<input type="hidden" name="' . htmlspecialchars($tokenName, ENT_QUOTES) . '" value="' . htmlspecialchars($token, ENT_QUOTES) . '">';
 }
 
-// 输出 CSRF Token 元标签（用于 AJAX 请求）
+/**
+ * 输出CSRF Token元标签（用于AJAX请求）
+ * @param string $tokenName Token名称，默认 'csrf_token'
+ * @return string HTML元标签
+ */
 function csrfMeta($tokenName = 'csrf_token') {
     $token = generateCsrfToken($tokenName);
     return '<meta name="csrf-token" content="' . htmlspecialchars($token, ENT_QUOTES) . '">';
 }
 
-// 创建管理员操作日志表（兼容旧版 MySQL）
 function createAdminLogsTable() {
     global $conn;
     
@@ -2084,7 +1737,6 @@ function createAdminLogsTable() {
         return false;
     }
     
-    // 使用兼容旧版MySQL的建表语句（不使用 DEFAULT CURRENT_TIMESTAMP）
     $create_sql = "CREATE TABLE IF NOT EXISTS `admin_logs` (
         `id` int(11) NOT NULL AUTO_INCREMENT,
         `admin_id` int(11) NOT NULL COMMENT '管理员ID',
@@ -2110,14 +1762,16 @@ function createAdminLogsTable() {
     }
 }
 
-// 记录管理员操作日志
 function writeAdminLog($action, $target = '', $result = 1, $errorMsg = '') {
     global $conn;
     
     $admin_id = $_SESSION['admin_id'] ?? 0;
     $admin_name = $_SESSION['admin_username'] ?? '未知';
+    
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    
     $user_agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
+    
     $created_at = date('Y-m-d H:i:s');
     
     if (!$conn) {
@@ -2125,7 +1779,6 @@ function writeAdminLog($action, $target = '', $result = 1, $errorMsg = '') {
         return false;
     }
     
-    // 表不存在则自动创建
     $table_check = mysqli_query($conn, "SHOW TABLES LIKE 'admin_logs'");
     if (mysqli_num_rows($table_check) == 0) {
         if (!createAdminLogsTable()) {
@@ -2153,7 +1806,6 @@ function writeAdminLog($action, $target = '', $result = 1, $errorMsg = '') {
     }
 }
 
-// 获取管理员操作日志列表
 function getAdminLogs($page = 1, $limit = 20, $action = '', $admin_name = '', $extra_where = '') {
     global $conn;
     
@@ -2198,12 +1850,6 @@ function getAdminLogs($page = 1, $limit = 20, $action = '', $admin_name = '', $e
     return [];
 }
 
-/**
- * 获取日志总数
- * @param string $action 操作类型筛选（可选）
- * @param string $admin_name 管理员名称筛选（可选）
- * @return int 日志总数
- */
 function getAdminLogsCount($action = '', $admin_name = '', $extra_where = '') {
     global $conn;
     
@@ -2242,7 +1888,6 @@ function getAdminLogsCount($action = '', $admin_name = '', $extra_where = '') {
     return 0;
 }
 
-// 自动初始化用户表和API Key表
 initUserTable();
 initApiKeyTable();
 @fixUserTable();
@@ -2258,12 +1903,10 @@ initApiKeyTable();
 
 ipLock();
 
-// 自动启用防爬虫（前台页面）
 if (!defined('IN_ADMIN') && !defined('IN_INSTALL') && !empty($config['anti_crawler_enabled'])) {
     checkAntiCrawler();
 }
 
-// 防止直接访问
 if (!defined('IN_SYSTEM')) {
     define('IN_SYSTEM', true);
 }

@@ -1,142 +1,194 @@
 <?php
-// 配置文件路径（仅作迁移过渡用，迁移完成后可删除）
-define('CONFIG_FILE', __DIR__ . '/Cache/config.json');
+/**
+ * 站点配置管理
+ * 配置存储在数据库 site_config 表，不再使用本地文件
+ */
 
-// 自动创建目录（过渡期保留）
-if (!is_dir(__DIR__ . '/Cache')) {
-    mkdir(__DIR__ . '/Cache', 0777, true);
+// 配置表名
+define('CONFIG_TABLE', 'site_config');
+
+/**
+ * 默认配置
+ * 首次安装或缺失字段时使用
+ */
+function getDefaultConfig() {
+    return [
+        'site_name'              => '繁星API',
+        'site_desc'              => '免费，稳定，好用的api',
+        'site_description'       => '',
+        'site_keywords'          => '',
+        'site_icp'               => '',
+        'site_copyright'         => '',
+        'notice'                 => '',
+        'admin_qq'               => '',
+        'qq_online_time'         => '',
+        'qun'                    => '',
+        'admin_email'            => '',
+        'email_reply_time'       => '',
+        'wx_pay_qr'              => '',
+        'qq_pay_qr'              => '',
+        'alipay_pay_qr'          => '',
+        'api_key_required'       => 0,
+        'api_key_free_calls'     => 100,
+        'api_rate_limit'         => 60,
+        'api_rate_limit_window'  => 60,
+        'sponsor_enabled'        => 0,
+        'seo_robots'             => 'index, follow',
+        'seo_og_title'           => '',
+        'seo_og_desc'            => '',
+        'seo_og_image'           => '',
+        'seo_custom_head'        => '',
+        'anti_crawler_enabled'   => 0,
+        'anti_crawler_rate'      => 30,
+        'anti_crawler_daily_limit' => 0,
+        'anti_crawler_whitelist' => '',
+    ];
 }
 
 /**
- * 创建网站配置表
+ * 确保配置表存在
  */
-function initSiteConfigTable() {
+function ensureConfigTable() {
     global $conn;
     if (!$conn) return false;
-    @mysqli_query($conn, "
-        CREATE TABLE IF NOT EXISTS `site_config` (
-            `config_key` VARCHAR(100) NOT NULL COMMENT '配置键名',
-            `config_value` TEXT COMMENT '配置值',
-            `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            PRIMARY KEY (`config_key`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='网站配置表';
-    ");
-    return true;
+
+    $sql = "CREATE TABLE IF NOT EXISTS `" . CONFIG_TABLE . "` (
+        `key` VARCHAR(64) NOT NULL PRIMARY KEY,
+        `value` LONGTEXT,
+        `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+
+    return mysqli_query($conn, $sql) !== false;
 }
 
 /**
- * 从数据库读取配置
+ * 从数据库读取全部配置
+ * @return array
  */
-function getConfigFromDB() {
+function loadConfigFromDb() {
     global $conn;
-    if (!$conn) return null;
-    $result = mysqli_query($conn, "SELECT config_key, config_value FROM site_config");
-    if (!$result) return null;
-    $config = [];
-    while ($row = mysqli_fetch_assoc($result)) {
-        $config[$row['config_key']] = $row['config_value'];
+    $result = [];
+
+    if (!$conn) return $result;
+
+    $res = mysqli_query($conn, "SELECT `key`, `value` FROM `" . CONFIG_TABLE . "`");
+    if ($res) {
+        while ($row = mysqli_fetch_assoc($res)) {
+            $result[$row['key']] = $row['value'];
+        }
+        mysqli_free_result($res);
     }
+
+    return $result;
+}
+
+/**
+ * 把配置写入数据库
+ * @param array $data 要保存的配置项
+ * @return bool
+ */
+function saveConfigToDb($data) {
+    global $conn;
+    if (!$conn || !is_array($data) || empty($data)) return false;
+
+    $sql = "INSERT INTO `" . CONFIG_TABLE . "` (`key`, `value`) VALUES (?, ?)
+            ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)";
+    $stmt = mysqli_prepare($conn, $sql);
+    if (!$stmt) return false;
+
+    $ok = true;
+    foreach ($data as $k => $v) {
+        // 数组/对象转 JSON，布尔转 0/1
+        if (is_array($v) || is_object($v)) {
+            $v = json_encode($v, JSON_UNESCAPED_UNICODE);
+        } elseif (is_bool($v)) {
+            $v = $v ? '1' : '0';
+        } else {
+            $v = (string)$v;
+        }
+        mysqli_stmt_bind_param($stmt, 'ss', $k, $v);
+        if (!mysqli_stmt_execute($stmt)) {
+            $ok = false;
+        }
+    }
+    mysqli_stmt_close($stmt);
+
+    return $ok;
+}
+
+/**
+ * 读取配置（主入口）
+ * 结果会缓存在 $GLOBALS['config'] 中
+ */
+function getConfig() {
+    global $config;
+
+    // 已经加载过就直接返回
+    if (isset($GLOBALS['__config_loaded']) && $GLOBALS['__config_loaded']) {
+        return $config;
+    }
+
+    ensureConfigTable();
+
+    $defaults = getDefaultConfig();
+    $stored   = loadConfigFromDb();
+
+    // 合并：数据库值覆盖默认值
+    $config = array_merge($defaults, $stored);
+
+    // 类型转换（数据库里都是字符串）
+    $intKeys = [
+        'api_key_required', 'api_key_free_calls', 'api_rate_limit',
+        'api_rate_limit_window', 'sponsor_enabled', 'anti_crawler_enabled',
+        'anti_crawler_rate', 'anti_crawler_daily_limit'
+    ];
+    foreach ($intKeys as $k) {
+        if (isset($config[$k])) {
+            $config[$k] = (int)$config[$k];
+        }
+    }
+
+    // 首次运行：把默认配置写进数据库
+    if (empty($stored)) {
+        saveConfigToDb($defaults);
+    }
+
+    $GLOBALS['__config_loaded'] = true;
     return $config;
 }
 
 /**
- * 从文件读取配置（过渡用）
- */
-function getConfigFromFile() {
-    if (!file_exists(CONFIG_FILE)) {
-        return [
-            'site_name' => '繁星API管理系统',
-            'site_desc' => '免费，稳定，好用的api',
-            'notice'    => '',
-            'qq'        => '',
-            'qun'       => ''
-        ];
-    }
-    $data = json_decode(file_get_contents(CONFIG_FILE), true);
-    return is_array($data) ? $data : [];
-}
-
-/**
- * 读取配置（优先数据库，其次文件）
- */
-function getConfig() {
-    global $config, $conn;
-    
-    // 先从文件读取作为基础
-    $config = getConfigFromFile();
-    
-    // 如果数据库可用，从数据库读取并覆盖
-    if ($conn) {
-        initSiteConfigTable();
-        $db_config = getConfigFromDB();
-        if ($db_config && count($db_config) > 0) {
-            // 数据库配置覆盖文件配置
-            $config = array_merge($config, $db_config);
-        } else {
-            // 数据库为空，尝试从文件迁移
-            migrateConfigToDB($config);
-        }
-    }
-}
-
-/**
- * 将文件配置迁移到数据库（只执行一次）
- */
-function migrateConfigToDB($file_config) {
-    global $conn;
-    if (!$conn || empty($file_config)) return false;
-    
-    foreach ($file_config as $key => $value) {
-        $stmt = mysqli_prepare($conn, "INSERT INTO site_config (config_key, config_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)");
-        if ($stmt) {
-            $value_str = is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE) : strval($value);
-            mysqli_stmt_bind_param($stmt, 'ss', $key, $value_str);
-            mysqli_stmt_execute($stmt);
-        }
-    }
-    return true;
-}
-
-/**
- * 保存配置（优先数据库，其次文件）
+ * 保存配置
+ * @param array $data 要更新的配置项（只更新传入的键）
+ * @return bool
  */
 function saveConfig($data) {
-    global $conn;
-    
-    // 优先保存到数据库
-    if ($conn) {
-        initSiteConfigTable();
-        $success = true;
-        foreach ($data as $key => $value) {
-            $stmt = mysqli_prepare($conn, "INSERT INTO site_config (config_key, config_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)");
-            if ($stmt) {
-                $value_str = is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE) : strval($value);
-                mysqli_stmt_bind_param($stmt, 'ss', $key, $value_str);
-                if (!mysqli_stmt_execute($stmt)) {
-                    $success = false;
-                }
-            } else {
-                $success = false;
-            }
-        }
-        // 同时更新内存中的 $config
-        global $config;
+    global $config;
+
+    if (!is_array($data) || empty($data)) return false;
+
+    $ok = saveConfigToDb($data);
+
+    if ($ok) {
+        // 同步更新内存中的配置
+        if (!is_array($config)) $config = [];
         $config = array_merge($config, $data);
-        return $success;
     }
-    
-    // 数据库不可用时，回退到文件
-    if (!file_exists(CONFIG_FILE)) {
-        return false;
-    }
-    $old = json_decode(file_get_contents(CONFIG_FILE), true);
-    if (!is_array($old)) {
-        $old = [];
-    }
-    $new = array_merge($old, $data);
-    $result = file_put_contents(CONFIG_FILE, json_encode($new, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-    return $result !== false;
+
+    return $ok;
 }
 
-// 注意：getConfig() 在 function.php 中数据库连接后调用
+/**
+ * 读取单个配置项
+ * @param string $key
+ * @param mixed  $default
+ * @return mixed
+ */
+function getConfigItem($key, $default = null) {
+    $cfg = getConfig();
+    return $cfg[$key] ?? $default;
+}
+
+// 初始化
+getConfig();
 ?>

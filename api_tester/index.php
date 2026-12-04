@@ -4,18 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>API 请求测试工具</title>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <!-- 预连接CDN -->
+    <link rel="preconnect" href="https://cdn.tailwindcss.com">
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
-    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <!-- 关键内联CSS：页面骨架立即显示 -->
     <style>
         body{margin:0;background:#f9fafb;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#1f2937}
         .skeleton-header{position:fixed;top:0;left:0;right:0;height:4rem;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.1);z-index:30;display:flex;align-items:center;padding:0 1rem}
         .skeleton-header span{font-size:1.25rem;font-weight:700;color:#1f2937}
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/tailwindcss-cdn@3.4.10/tailwindcss.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script>
         tailwind.config = {
             theme: {
@@ -53,6 +53,7 @@
         ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
 
+        /* 方法色标签 */
         .method-get    { background: rgba(16,185,129,0.10); color: #059669; border-color: rgba(16,185,129,0.25); }
         .method-post   { background: rgba(59,130,246,0.10); color: #2563eb; border-color: rgba(59,130,246,0.25); }
         .method-put    { background: rgba(245,158,11,0.10); color: #d97706; border-color: rgba(245,158,11,0.25); }
@@ -62,6 +63,7 @@
         .status-error   { background: rgba(239,68,68,0.10);  color: #dc2626; }
         .status-redirect{ background: rgba(245,158,11,0.10); color: #d97706; }
 
+        /* 代码块 */
         .code-block {
             background: #0f172a;
             color: #e2e8f0;
@@ -69,10 +71,12 @@
             font-family: 'JetBrains Mono', Consolas, monospace;
         }
 
+        /* 折叠面板 */
         .collapse-body { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
         .collapse-body.open { max-height: 2000px; }
         .rotate-90 { transform: rotate(90deg); }
 
+        /* 历史项 hover */
         .history-item { transition: all 0.15s ease; }
         .history-item:hover { background: rgba(59,130,246,0.04); }
 
@@ -80,16 +84,26 @@
         .loading-spin { animation: spin-slow 1s linear infinite; }
     </style>
 </head>
-<body class="min-h-screen text-gray-700 font-sans">
-    <header class="fixed top-0 left-0 right-0 h-16 bg-white shadow-sm z-30">
+<body class="min-h-screen text-gray-700 font-sans bg-gray-50">
+    <!-- 顶栏：与前台一致的白色导航 -->
+    <header class="fixed top-0 left-0 right-0 h-16 bg-white/95 backdrop-blur border-b border-gray-200 z-30">
         <div class="container mx-auto h-full flex items-center px-4">
-            <a href="javascript:void(0)" onclick="goHome()" class="mr-4 text-gray-500 hover:text-primary transition-colors flex items-center gap-1 text-sm">
+            <a href="javascript:void(0)" onclick="goHome()"
+               class="mr-3 sm:mr-4 text-gray-500 hover:text-primary transition-colors flex items-center gap-1 text-sm">
                 <i class="fas fa-chevron-left text-xs"></i>
-                <span>返回首页</span>
+                <span class="hidden sm:inline">返回首页</span>
             </a>
-            <a href="javascript:void(0)" onclick="goHome()" class="text-xl font-bold text-gray-800">API 请求测试</a>
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-blue-400 flex items-center justify-center mr-2.5">
+                <i class="fas fa-terminal text-white text-xs"></i>
+            </div>
+            <a href="javascript:void(0)" onclick="goHome()" class="text-base sm:text-lg font-bold text-gray-800">
+                API 请求测试
+            </a>
             <div class="ml-auto flex items-center gap-2">
-                <button id="toggleHistory" class="px-3 py-1.5 bg-gray-50 text-gray-600 border border-gray-200 rounded-lg text-sm hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-all duration-200 flex items-center gap-1.5">
+                <button id="toggleHistory"
+                        class="px-3 py-2 bg-gray-50 text-gray-600 border border-gray-200 rounded-lg text-sm
+                               hover:bg-primary/5 hover:text-primary hover:border-primary/30
+                               transition-all duration-200 flex items-center gap-1.5">
                     <i class="fas fa-clock-rotate-left text-xs"></i>
                     <span class="hidden sm:inline">历史记录</span>
                 </button>
@@ -97,89 +111,158 @@
         </div>
     </header>
 
-    <main class="container mx-auto pt-20 pb-10 px-4 max-w-5xl">
+    <main class="container mx-auto pt-20 pb-12 px-4 max-w-5xl">
+
+        <!-- Hero：与前台首页同款渐变卡片 -->
         <div class="bg-gradient-to-r from-primary/10 to-blue-50 rounded-2xl p-5 sm:p-7 mb-6 border border-primary/10">
             <div class="flex items-center gap-3 sm:gap-4">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-gradient-to-br from-primary/20 to-blue-200 rounded-xl flex items-center justify-center">
-                    <i class="fas fa-terminal text-primary text-lg sm:text-xl"></i>
+                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-gradient-to-br from-primary/20 to-blue-200 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-paper-plane text-primary text-lg sm:text-xl"></i>
                 </div>
-                <div>
+                <div class="min-w-0">
                     <h1 class="text-lg sm:text-2xl font-bold text-gray-800">API 请求测试</h1>
-                    <p class="text-xs sm:text-sm text-gray-500 mt-0.5">发送请求并查看实时响应</p>
+                    <p class="text-xs sm:text-sm text-gray-500 mt-0.5">发送请求，实时查看响应结果</p>
                 </div>
             </div>
         </div>
 
-        <div class="bg-white rounded-xl shadow-md p-4 sm:p-6 mb-4 sm:mb-6 border border-gray-100">
-            <h2 class="text-base sm:text-lg font-bold text-gray-800 mb-3 sm:mb-4 flex items-center">
-                <i class="fas fa-paper-plane text-primary mr-2"></i>
-                请求配置
-            </h2>
+        <!-- ==================== 请求面板 ==================== -->
+        <div class="bg-white rounded-xl shadow-md border border-gray-100 p-4 sm:p-6 mb-4 sm:mb-6">
 
-            <div class="flex flex-col sm:flex-row gap-2 sm:gap-3 mb-4 sm:mb-5">
-                <div class="flex gap-2 sm:gap-3">
-                    <div class="relative flex-shrink-0">
-                        <select id="method" class="appearance-none bg-gray-50 border border-gray-200 rounded-lg pl-3 sm:pl-4 pr-7 sm:pr-8 py-2.5 sm:py-3 text-sm font-mono font-semibold focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors cursor-pointer min-w-[80px] sm:min-w-[100px]">
-                            <option value="GET">GET</option>
-                            <option value="POST">POST</option>
-                            <option value="PUT">PUT</option>
-                            <option value="DELETE">DELETE</option>
-                        </select>
-                        <i class="fas fa-chevron-down absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 text-[10px] sm:text-xs text-gray-400 pointer-events-none"></i>
-                    </div>
-                    <button id="send" class="px-5 sm:px-6 py-2.5 sm:py-3 bg-primary text-white rounded-lg font-medium text-sm hover:bg-primary/90 active:bg-primary/80 shadow-sm hover:shadow transition-all duration-200 flex items-center gap-2 whitespace-nowrap">
-                        <i class="fas fa-paper-plane text-xs"></i>
-                        <span>发送</span>
-                    </button>
+            <!-- URL 一体化输入条 -->
+            <div class="flex flex-col sm:flex-row gap-2 sm:gap-0 sm:items-stretch
+                        sm:rounded-lg sm:border sm:border-gray-200 sm:bg-gray-50
+                        sm:focus-within:border-primary sm:focus-within:ring-2 sm:focus-within:ring-primary/20
+                        transition-all duration-200">
+                <!-- 方法 -->
+                <div class="relative flex-shrink-0">
+                    <select id="method"
+                            class="w-full sm:w-auto appearance-none bg-gray-50 sm:bg-transparent
+                                   border border-gray-200 sm:border-0 sm:border-r sm:border-gray-200
+                                   rounded-lg sm:rounded-none sm:rounded-l-lg
+                                   pl-3 sm:pl-4 pr-8 py-2.5 sm:py-3
+                                   text-sm font-mono font-semibold text-gray-700
+                                   focus:outline-none cursor-pointer min-w-[88px]">
+                        <option value="GET">GET</option>
+                        <option value="POST">POST</option>
+                        <option value="PUT">PUT</option>
+                        <option value="DELETE">DELETE</option>
+                    </select>
+                    <i class="fas fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 pointer-events-none"></i>
                 </div>
+
+                <!-- URL -->
                 <div class="flex-1 relative">
                     <i class="fas fa-globe absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 text-gray-400 text-xs sm:text-sm"></i>
-                    <input id="url" type="text" class="w-full bg-gray-50 border border-gray-200 rounded-lg pl-9 sm:pl-10 pr-3 sm:pr-4 py-2.5 sm:py-3 text-xs sm:text-sm font-mono text-gray-700 placeholder-gray-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-200" placeholder="输入请求 URL，例如 https://api.example.com/data">
+                    <input id="url" type="text"
+                           class="w-full bg-gray-50 sm:bg-transparent border border-gray-200 sm:border-0
+                                  rounded-lg sm:rounded-none pl-9 sm:pl-10 pr-3 py-2.5 sm:py-3
+                                  text-xs sm:text-sm font-mono text-gray-700 placeholder-gray-400
+                                  focus:outline-none focus:border-primary sm:focus:ring-0"
+                           placeholder="输入请求 URL，例如 https://api.example.com/data">
                 </div>
+
+                <!-- 发送 -->
+                <button id="send"
+                        class="px-5 sm:px-6 py-2.5 sm:py-3 bg-primary text-white
+                               rounded-lg sm:rounded-none sm:rounded-r-lg
+                               font-medium text-sm hover:bg-primary/90 active:bg-primary/80
+                               shadow-sm hover:shadow transition-all duration-200
+                               flex items-center justify-center gap-2 whitespace-nowrap">
+                    <i class="fas fa-paper-plane text-xs"></i>
+                    <span>发送</span>
+                </button>
             </div>
 
-            <div class="mb-3 sm:mb-4">
-                <div class="flex items-center justify-between cursor-pointer py-2 px-1 rounded-md hover:bg-gray-50 transition-colors" id="toggleHeaders">
-                    <div class="flex items-center gap-2.5">
-                        <i class="fas fa-chevron-right text-[10px] text-gray-400 transition-transform duration-200" id="headersArrow"></i>
-                        <span class="text-sm text-gray-700 font-medium">Headers</span>
-                        <span class="text-[10px] text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded border border-gray-200 font-mono">可选</span>
+            <!-- ============ URL 参数（GET 用）============ -->
+            <div class="mt-4" id="querySection">
+                <div class="flex items-center justify-between cursor-pointer py-2 px-2 rounded-lg hover:bg-gray-50 transition-colors"
+                     id="toggleQuery">
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <i class="fas fa-chevron-right text-[10px] text-gray-400 transition-transform duration-200"
+                           id="queryArrow"></i>
+                        <span class="text-sm text-gray-700 font-medium">URL 参数</span>
+                        <span class="text-[10px] text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded border border-gray-200 font-mono">Query</span>
+                        <span class="text-[11px] text-gray-400">拼在网址后面，如 ?folder=豆包</span>
                     </div>
-                    <button id="addHeader" class="px-2.5 py-1 rounded-md text-[11px] text-primary/80 hover:text-primary hover:bg-primary/5 border border-transparent hover:border-primary/20 transition-all flex items-center gap-1" title="添加请求头">
+                    <button id="addQuery"
+                            class="px-2.5 py-1 rounded-md text-[11px] text-primary/80 hover:text-primary
+                                   hover:bg-primary/5 border border-transparent hover:border-primary/20
+                                   transition-all flex items-center gap-1 flex-shrink-0" title="添加 URL 参数">
                         <i class="fas fa-plus text-[9px]"></i>
                         添加
                     </button>
                 </div>
-                <div class="collapse-body" id="headersBody">
-                    <div class="mt-1 ml-1 pl-3 border-l-2 border-gray-100 space-y-2" id="headersList"></div>
+                <div class="collapse-body open" id="queryBody">
+                    <div class="mt-1 ml-2 pl-3 border-l-2 border-primary/20 space-y-2" id="queryList"></div>
                 </div>
             </div>
 
-            <div id="bodySection" class="hidden">
-                <div class="flex items-center justify-between cursor-pointer py-2 px-1 rounded-md hover:bg-gray-50 transition-colors" id="toggleBody">
-                    <div class="flex items-center gap-2.5">
-                        <i class="fas fa-chevron-right text-[10px] text-gray-400 transition-transform duration-200" id="bodyArrow"></i>
-                        <span class="text-sm text-gray-700 font-medium">Body</span>
-                        <span class="text-[10px] text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded border border-gray-200 font-mono">Params</span>
+            <!-- ============ 请求体（POST 用）============ -->
+            <div id="bodySection" class="hidden mt-1">
+                <div class="flex items-center justify-between cursor-pointer py-2 px-2 rounded-lg hover:bg-gray-50 transition-colors"
+                     id="toggleBody">
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <i class="fas fa-chevron-right text-[10px] text-gray-400 transition-transform duration-200"
+                           id="bodyArrow"></i>
+                        <span class="text-sm text-gray-700 font-medium">请求体</span>
+                        <span class="text-[10px] text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded border border-gray-200 font-mono">Body</span>
+                        <span class="text-[11px] text-gray-400">POST/PUT 时发送的数据</span>
                     </div>
-                    <button id="addBody" class="px-2.5 py-1 rounded-md text-[11px] text-primary/80 hover:text-primary hover:bg-primary/5 border border-transparent hover:border-primary/20 transition-all flex items-center gap-1" title="添加参数">
+                    <button id="addBody"
+                            class="px-2.5 py-1 rounded-md text-[11px] text-primary/80 hover:text-primary
+                                   hover:bg-primary/5 border border-transparent hover:border-primary/20
+                                   transition-all flex items-center gap-1 flex-shrink-0" title="添加请求体参数">
                         <i class="fas fa-plus text-[9px]"></i>
                         添加
                     </button>
                 </div>
                 <div class="collapse-body open" id="bodyBody">
-                    <div class="mt-1 ml-1 pl-3 border-l-2 border-gray-100 space-y-2" id="bodyList"></div>
+                    <div class="mt-1 ml-2 pl-3 border-l-2 border-gray-100 space-y-2" id="bodyList"></div>
+                </div>
+            </div>
+
+            <!-- ============ 请求头（一般不用填）============ -->
+            <div class="mt-1">
+                <div class="flex items-center justify-between cursor-pointer py-2 px-2 rounded-lg hover:bg-gray-50 transition-colors"
+                     id="toggleHeaders">
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <i class="fas fa-chevron-right text-[10px] text-gray-400 transition-transform duration-200"
+                           id="headersArrow"></i>
+                        <span class="text-sm text-gray-700 font-medium">请求头</span>
+                        <span class="text-[10px] text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded border border-gray-200 font-mono">Headers</span>
+                        <span class="text-[11px] text-gray-400">一般不用填，除非接口文档明确要求</span>
+                    </div>
+                    <button id="addHeader"
+                            class="px-2.5 py-1 rounded-md text-[11px] text-primary/80 hover:text-primary
+                                   hover:bg-primary/5 border border-transparent hover:border-primary/20
+                                   transition-all flex items-center gap-1 flex-shrink-0" title="添加请求头">
+                        <i class="fas fa-plus text-[9px]"></i>
+                        添加
+                    </button>
+                </div>
+                <div class="collapse-body" id="headersBody">
+                    <div class="mt-1 ml-2 pl-3 border-l-2 border-gray-100 space-y-2" id="headersList"></div>
+                    <p class="mt-2 ml-2 text-[11px] text-amber-600 hidden" id="headerHint">
+                        <i class="fas fa-triangle-exclamation mr-1"></i>
+                        这些键名不像 HTTP 请求头，可能你想填的是「URL 参数」
+                    </p>
                 </div>
             </div>
         </div>
 
+        <!-- 消息提示 -->
         <div id="msg" class="mb-4 sm:mb-6 hidden"></div>
 
+        <!-- ==================== 响应结果 ==================== -->
         <div id="result" class="hidden mb-4 sm:mb-6">
             <div class="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden">
-                <div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2.5 sm:py-3 border-b border-gray-100">
+
+                <!-- 状态栏 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-gray-100">
                     <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
-                        <span id="statusCode" class="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-mono font-semibold"></span>
+                        <span id="statusCode"
+                              class="px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-mono font-semibold"></span>
                         <span id="useTime" class="text-[11px] sm:text-xs text-gray-500 font-mono flex items-center gap-1">
                             <i class="fas fa-bolt text-warning text-[9px] sm:text-[10px]"></i>
                             <span></span>
@@ -189,39 +272,61 @@
                             <span></span>
                         </span>
                     </div>
-                    <button onclick="copyResponse()" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-md text-[11px] sm:text-xs text-gray-500 hover:text-primary hover:bg-primary/5 transition-all duration-150 flex items-center gap-1">
+                    <button onclick="copyResponse()"
+                            class="px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs text-gray-500
+                                   hover:text-primary hover:bg-primary/5 transition-all duration-150
+                                   flex items-center gap-1">
                         <i class="fas fa-copy"></i>
                         复制
                     </button>
                 </div>
 
-                <div class="flex border-b border-gray-100">
-                    <button class="resp-tab px-4 sm:px-5 py-2 sm:py-2.5 text-[12px] sm:text-sm font-medium text-primary border-b-2 border-primary" data-tab="body">响应体</button>
-                    <button class="resp-tab px-4 sm:px-5 py-2 sm:py-2.5 text-[12px] sm:text-sm font-medium text-gray-500 hover:text-primary border-b-2 border-transparent transition-colors" data-tab="headers">响应头</button>
+                <!-- Tab：分段控件风格 -->
+                <div class="px-4 sm:px-5 pt-3">
+                    <div class="inline-flex bg-gray-50 rounded-lg p-1 border border-gray-100">
+                        <button class="resp-tab px-4 py-1.5 rounded-md text-[12px] sm:text-sm font-medium
+                                       bg-white text-primary shadow-sm transition-all duration-200"
+                                data-tab="body">响应体</button>
+                        <button class="resp-tab px-4 py-1.5 rounded-md text-[12px] sm:text-sm font-medium
+                                       text-gray-500 hover:text-primary transition-all duration-200"
+                                data-tab="headers">响应头</button>
+                    </div>
                 </div>
 
+                <!-- 响应体 -->
                 <div id="tab-body" class="tab-content p-3 sm:p-5">
-                    <pre id="respBody" class="code-block p-3 sm:p-5 text-xs sm:text-sm overflow-x-auto max-h-[400px] sm:max-h-[500px] overflow-y-auto leading-relaxed whitespace-pre-wrap break-all"></pre>
+                    <pre id="respBody"
+                         class="code-block p-3 sm:p-4 text-xs sm:text-sm overflow-x-auto
+                                max-h-[400px] sm:max-h-[500px] overflow-y-auto leading-relaxed
+                                whitespace-pre-wrap break-all"></pre>
                 </div>
 
+                <!-- 响应头 -->
                 <div id="tab-headers" class="tab-content p-3 sm:p-5 hidden">
-                    <pre id="respHeaders" class="code-block p-3 sm:p-5 text-xs sm:text-sm overflow-x-auto max-h-[400px] sm:max-h-[500px] overflow-y-auto leading-relaxed whitespace-pre-wrap"></pre>
+                    <pre id="respHeaders"
+                         class="code-block p-3 sm:p-4 text-xs sm:text-sm overflow-x-auto
+                                max-h-[400px] sm:max-h-[500px] overflow-y-auto leading-relaxed
+                                whitespace-pre-wrap"></pre>
                 </div>
             </div>
         </div>
 
+        <!-- ==================== 历史记录 ==================== -->
         <div id="historyPanel" class="hidden mb-6">
             <div class="flex justify-between items-center mb-3 sm:mb-4">
                 <h2 class="text-sm sm:text-base font-semibold text-gray-700 flex items-center gap-2">
                     <i class="fas fa-clock-rotate-left text-primary text-xs sm:text-sm"></i>
                     请求历史
                 </h2>
-                <button id="clearHistory" class="text-xs text-danger/80 hover:text-danger transition-colors flex items-center gap-1">
+                <button id="clearHistory"
+                        class="text-xs text-danger/80 hover:text-danger transition-colors flex items-center gap-1">
                     <i class="fas fa-trash text-[10px]"></i>
                     清空
                 </button>
             </div>
-            <div id="historyList" class="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden max-h-80 sm:max-h-96 overflow-y-auto">
+            <div id="historyList"
+                 class="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden
+                        max-h-80 sm:max-h-96 overflow-y-auto">
                 <div class="p-6 sm:p-8 text-center text-gray-400 text-xs sm:text-sm">暂无历史记录</div>
             </div>
         </div>
@@ -231,14 +336,17 @@
     (function(){
         'use strict';
 
+        // 通用工具
         function $(id) { try { return document.getElementById(id); } catch(_) { return null; } }
         function safeText(el) { try { return (el && (el.textContent || el.innerText)) || ''; } catch(_) { return ''; } }
 
+        // 全局错误守卫
         try {
             window.addEventListener('error', function(e) { console.warn('[全局错误]', e.message); });
             window.addEventListener('unhandledrejection', function(e) { console.warn('[未处理Promise]', e.reason); e.preventDefault(); });
         } catch(_) {}
 
+        // 元素获取
         var method        = $('method');
         var bodySection   = $('bodySection');
         var send          = $('send');
@@ -256,7 +364,9 @@
         var clearHistory  = $('clearHistory');
         var headersList   = $('headersList');
         var bodyList      = $('bodyList');
+        var queryList     = $('queryList');
 
+        // ============ 折叠面板 ============
         function setupCollapse(toggleId, bodyId, arrowId) {
             var toggle = $(toggleId);
             var body   = $(bodyId);
@@ -270,9 +380,11 @@
                 } catch(_) {}
             });
         }
+        setupCollapse('toggleQuery',   'queryBody',   'queryArrow');
         setupCollapse('toggleHeaders', 'headersBody', 'headersArrow');
         setupCollapse('toggleBody',    'bodyBody',    'bodyArrow');
 
+        // ============ 键值对行管理 ============
         var paramCounter = 0;
         function createParamRow(container, keyPh, valuePh) {
             paramCounter++;
@@ -303,15 +415,42 @@
             return row;
         }
 
+        if ($('addQuery')) {
+            $('addQuery').addEventListener('click', function() {
+                createParamRow(queryList, '参数名', '参数值');
+            });
+        }
         if ($('addHeader')) {
             $('addHeader').addEventListener('click', function() {
                 createParamRow(headersList, 'Header 名称', 'Header 值');
+                checkHeaderHint();
             });
         }
         if ($('addBody')) {
             $('addBody').addEventListener('click', function() {
                 createParamRow(bodyList, '参数名', '参数值');
             });
+        }
+
+        // 常见 HTTP 请求头前缀/名称，用来判断用户是不是把普通参数填进了请求头
+        var KNOWN_HEADER_RE = /^(accept|accept-|content-|authorization|cache-|cookie|host|origin|referer|user-agent|x-|if-|range|connection|pragma|upgrade|via|warning|forwarded|sec-|dnt|te|trailer|transfer-|vary|keep-alive|date|expires|last-modified|etag|location|set-cookie|www-authenticate|access-control-)/i;
+
+        function checkHeaderHint() {
+            var hint = $('headerHint');
+            if (!hint || !headersList) return;
+            var obj = collectParams(headersList);
+            var suspicious = [];
+            for (var k in obj) {
+                if (!KNOWN_HEADER_RE.test(k)) suspicious.push(k);
+            }
+            if (suspicious.length > 0) {
+                hint.classList.remove('hidden');
+                hint.innerHTML = '<i class="fas fa-triangle-exclamation mr-1"></i>'
+                    + '「' + suspicious.slice(0, 3).join('、') + '」不像 HTTP 请求头。'
+                    + '如果这是接口参数，请填到上面的「URL 参数」里';
+            } else {
+                hint.classList.add('hidden');
+            }
         }
 
         function collectParams(container) {
@@ -333,6 +472,7 @@
             return obj;
         }
 
+        // ============ 方法切换 ============
         function updateMethodColor() {
             try {
                 var cls = (method.className || '').replace(/method-\w+/g, '').trim();
@@ -356,16 +496,17 @@
             updateMethodColor();
         }
 
+        // ============ Tab 切换 ============
         var respTabs = document.querySelectorAll('.resp-tab');
         for (var i = 0; i < respTabs.length; i++) {
             respTabs[i].addEventListener('click', function() {
                 try {
                     for (var j = 0; j < respTabs.length; j++) {
-                        respTabs[j].classList.remove('text-primary', 'border-primary');
-                        respTabs[j].classList.add('text-gray-500', 'border-transparent');
+                        respTabs[j].classList.remove('bg-white', 'text-primary', 'shadow-sm');
+                        respTabs[j].classList.add('text-gray-500');
                     }
-                    this.classList.remove('text-gray-500', 'border-transparent');
-                    this.classList.add('text-primary', 'border-primary');
+                    this.classList.remove('text-gray-500');
+                    this.classList.add('bg-white', 'text-primary', 'shadow-sm');
                     var contents = document.querySelectorAll('.tab-content');
                     for (var k = 0; k < contents.length; k++) contents[k].classList.add('hidden');
                     var id = 'tab-' + (this.getAttribute('data-tab') || 'body');
@@ -375,6 +516,7 @@
             });
         }
 
+        // ============ 复制响应 ============
         window.copyResponse = function() {
             var text = safeText(respBody);
             if (!text) return;
@@ -407,6 +549,7 @@
             } catch(_) { fallback(); }
         };
 
+        // ============ 消息提示 ============
         function showMsg(text, type) {
             var colors = {
                 success: 'bg-success/10 border-success/30 text-success',
@@ -423,6 +566,7 @@
             }
         }
 
+        // ============ 发送请求 ============
         if (send) {
             send.addEventListener('click', async function() {
                 var u = (url.value || '').trim();
@@ -437,15 +581,25 @@
 
                 var headerObj = collectParams(headersList);
                 var bodyObj   = collectParams(bodyList);
+                var queryObj  = queryList ? collectParams(queryList) : {};
                 var hasBodyParams = Object.keys(bodyObj).length > 0;
+                var hasQueryParams = Object.keys(queryObj).length > 0;
                 var reqMethod = method ? method.value : 'GET';
 
                 var fetchUrl = u;
+
+                // URL 参数：无论 GET 还是 POST 都拼到地址后面
+                if (hasQueryParams) {
+                    var qs = new URLSearchParams(queryObj).toString();
+                    fetchUrl += (fetchUrl.indexOf('?') >= 0 ? '&' : '?') + qs;
+                }
                 var fetchOptions = { method: reqMethod };
 
                 if (Object.keys(headerObj).length > 0) fetchOptions.headers = headerObj;
 
                 if (reqMethod === 'GET') {
+                    // GET 时请求体不发送；如果用户误把参数填在「请求体」，
+                    // 这里仍然帮他拼到 URL 上，避免"填了没反应"
                     if (hasBodyParams) {
                         var sp = new URLSearchParams(bodyObj);
                         fetchUrl += (fetchUrl.indexOf('?') >= 0 ? '&' : '?') + sp.toString();
@@ -466,13 +620,28 @@
                     }
                 }
 
+                // body 必须转成字符串再交给代理。
+                // 之前直接把 URLSearchParams 对象塞进 JSON.stringify，
+                // 会被序列化成 {} —— 目标接口收到空 body 就报「参数错误」。
+                var bodyStr = '';
+                if (reqMethod !== 'GET' && reqMethod !== 'HEAD') {
+                    var __b = fetchOptions.body;
+                    if (__b != null) {
+                        if (typeof __b === 'string') {
+                            bodyStr = __b;
+                        } else if (typeof __b.toString === 'function') {
+                            bodyStr = __b.toString();
+                        }
+                    }
+                }
+
                 var t1 = Date.now();
                 try {
                     var proxyBody = {
                         url: fetchUrl,
                         method: reqMethod,
                         headers: headerObj,
-                        body: reqMethod !== 'GET' ? (fetchOptions.body || '') : ''
+                        body: bodyStr
                     };
 
                     var proxyRes = await fetch('api.php', {
@@ -480,16 +649,28 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(proxyBody)
                     });
-                    var resData = await proxyRes.json();
-                    var use = Date.now() - t1;
-
-                    if (resData.code === -2) {
-                        showMsg('请求失败：' + (resData.msg || 'cURL 错误'), 'error');
-                        saveHistoryStatus(0, u, use);
+                    // 后端如果抛出 PHP 错误或返回空，res.json() 会直接抛异常，
+                    // 这里先取文本再解析，能给出更准确的提示。
+                    var rawText = await proxyRes.text();
+                    var resData;
+                    try {
+                        resData = JSON.parse(rawText);
+                    } catch (parseErr) {
+                        showMsg('代理返回的不是合法 JSON（HTTP ' + proxyRes.status + '）：'
+                                + (rawText ? rawText.slice(0, 120) : '(空响应)'), 'error');
+                        send.disabled = false;
+                        send.innerHTML = '<i class="fas fa-paper-plane text-xs"></i> 发送';
                         return;
                     }
-                    if (resData.code !== 0) {
+                    var use = Date.now() - t1;
+
+                    // 后端主动报错（协议被拦、URL 非法、cURL 失败等）
+                    if (resData.code === -2 || resData.code !== 0) {
                         showMsg('请求失败：' + (resData.msg || '未知错误'), 'error');
+                        saveHistoryStatus(0, u, use);
+                        // 关键：必须恢复按钮，否则按钮永远卡在"请求中"
+                        send.disabled = false;
+                        send.innerHTML = '<i class="fas fa-paper-plane text-xs"></i> 发送';
                         return;
                     }
 
@@ -497,7 +678,8 @@
                     var respH = resData.headers || {};
                     var respB = resData.body || '';
                     var isBinary = !!resData.binary;
-                    var contentType = ((respH['Content-Type'] || respH['content-type'] || '') || '').toLowerCase();
+                    // 大小写无关地取 Content-Type，优先用后端给的小写表
+                    var contentType = pickHeader(respH, 'content-type', resData.headers_lower).toLowerCase();
 
                     function finishBtn() {
                         send.disabled = false;
@@ -507,9 +689,7 @@
                     if (httpStatus >= 400) {
                         if (contentType.indexOf('image/') === 0 || contentType.indexOf('video/') === 0 || contentType.indexOf('audio/') === 0) {
                             try {
-                                var raw = isBinary ? atob(respB) : new TextEncoder().encode(respB);
-                                var bytes = new Uint8Array(raw.length);
-                                for (var bi = 0; bi < raw.length; bi++) bytes[bi] = raw.charCodeAt(bi);
+                                var bytes = toBytes(respB, isBinary);
                                 var blob = new Blob([bytes], { type: contentType });
                                 var mediaUrl = URL.createObjectURL(blob);
                                 var type = contentType.indexOf('image/') === 0 ? 'image' : (contentType.indexOf('video/') === 0 ? 'video' : 'audio');
@@ -534,9 +714,7 @@
 
                     if (contentType.indexOf('image/') === 0 || contentType.indexOf('video/') === 0 || contentType.indexOf('audio/') === 0) {
                         try {
-                            var raw2 = isBinary ? atob(respB) : new TextEncoder().encode(respB);
-                            var bytes2 = new Uint8Array(raw2.length);
-                            for (var bi2 = 0; bi2 < raw2.length; bi2++) bytes2[bi2] = raw2.charCodeAt(bi2);
+                            var bytes2 = toBytes(respB, isBinary);
                             var blob2 = new Blob([bytes2], { type: contentType });
                             var mediaUrl2 = URL.createObjectURL(blob2);
                             var type2 = contentType.indexOf('image/') === 0 ? 'image' : (contentType.indexOf('video/') === 0 ? 'video' : 'audio');
@@ -567,6 +745,48 @@
                     send.innerHTML = '<i class="fas fa-paper-plane text-xs"></i> 发送';
                 }
             });
+        }
+
+        /**
+         * 大小写无关地取响应头
+         * 后端额外返回 headers_lower（全部小写键），优先用它。
+         */
+        function pickHeader(hdrs, name, lowerMap) {
+            if (lowerMap && lowerMap[name] != null) return String(lowerMap[name]);
+            if (!hdrs) return '';
+            var want = name.toLowerCase();
+            for (var k in hdrs) {
+                if (!Object.prototype.hasOwnProperty.call(hdrs, k)) continue;
+                if (String(k).toLowerCase() === want) return String(hdrs[k]);
+            }
+            return '';
+        }
+
+        /**
+         * 把响应体转成 Uint8Array
+         *
+         * isBinary 为 true 时后端给的是 base64，这里解码；
+         * 否则按 UTF-8 编码。
+         * 注意：TextEncoder().encode() 返回的就是 Uint8Array，
+         * 之前又对它调 charCodeAt() 会直接抛 TypeError（Uint8Array 没这个方法），
+         * 结果媒体永远渲染不出来。
+         */
+        function toBytes(body, isBinary) {
+            body = body || '';
+            if (isBinary) {
+                var bin = atob(body);
+                var arr = new Uint8Array(bin.length);
+                for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                return arr;
+            }
+            if (typeof TextEncoder !== 'undefined') {
+                return new TextEncoder().encode(body);
+            }
+            // 老浏览器兜底
+            var utf8 = unescape(encodeURIComponent(body));
+            var out = new Uint8Array(utf8.length);
+            for (var j = 0; j < utf8.length; j++) out[j] = utf8.charCodeAt(j);
+            return out;
         }
 
         function buildHeaders(obj) {
@@ -606,15 +826,16 @@
                 if (respHeaders) respHeaders.textContent = headerStr || '无';
                 if (respBody) respBody.textContent = text || '无返回';
 
+                // 切换到响应体 tab
                 var tabs = document.querySelectorAll('.resp-tab');
                 for (var i = 0; i < tabs.length; i++) {
-                    tabs[i].classList.remove('text-primary', 'border-primary');
-                    tabs[i].classList.add('text-gray-500', 'border-transparent');
+                    tabs[i].classList.remove('bg-white', 'text-primary', 'shadow-sm');
+                    tabs[i].classList.add('text-gray-500');
                 }
                 var bodyTab = document.querySelector('.resp-tab[data-tab="body"]');
                 if (bodyTab) {
-                    bodyTab.classList.remove('text-gray-500', 'border-transparent');
-                    bodyTab.classList.add('text-primary', 'border-primary');
+                    bodyTab.classList.remove('text-gray-500');
+                    bodyTab.classList.add('bg-white', 'text-primary', 'shadow-sm');
                 }
                 var contents = document.querySelectorAll('.tab-content');
                 for (var j = 0; j < contents.length; j++) contents[j].classList.add('hidden');
@@ -656,13 +877,13 @@
 
                 var tabs = document.querySelectorAll('.resp-tab');
                 for (var i = 0; i < tabs.length; i++) {
-                    tabs[i].classList.remove('text-primary', 'border-primary');
-                    tabs[i].classList.add('text-gray-500', 'border-transparent');
+                    tabs[i].classList.remove('bg-white', 'text-primary', 'shadow-sm');
+                    tabs[i].classList.add('text-gray-500');
                 }
                 var bodyTab = document.querySelector('.resp-tab[data-tab="body"]');
                 if (bodyTab) {
-                    bodyTab.classList.remove('text-gray-500', 'border-transparent');
-                    bodyTab.classList.add('text-primary', 'border-primary');
+                    bodyTab.classList.remove('text-gray-500');
+                    bodyTab.classList.add('bg-white', 'text-primary', 'shadow-sm');
                 }
                 var contents = document.querySelectorAll('.tab-content');
                 for (var j = 0; j < contents.length; j++) contents[j].classList.add('hidden');
@@ -675,18 +896,21 @@
             try { saveHistory({ status: status }, reqUrl, use); } catch(_) {}
         }
 
+        // URL 回车发送
         if (url) {
             url.addEventListener('keydown', function(e) {
                 if (e.key === 'Enter' && send) send.click();
             });
         }
 
+        // ============ 工具函数 ============
         function formatBytes(bytes) {
             if (bytes < 1024) return bytes + ' B';
             if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
             return (bytes / 1048576).toFixed(1) + ' MB';
         }
 
+        // ============ 历史记录 ============
         function getHistory() {
             try { return JSON.parse(localStorage.getItem('apiHistory') || '[]'); } catch(_) { return []; }
         }
@@ -760,14 +984,18 @@
             });
         }
 
+        // 返回首页
         window.goHome = function() {
             try { window.location.href = (window.location.origin || '') + '/'; } catch(_) {}
         };
 
+        // 初始添加一个空的 Body 参数行（POST 模式下）
         if (bodyList && bodyList.children.length === 0) {
+            // 不预填，用户按需添加
         }
     })();
 
+    // 淡入动画
     var styleSheet = document.createElement('style');
     styleSheet.textContent = '@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }';
     document.head.appendChild(styleSheet);

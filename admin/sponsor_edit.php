@@ -33,6 +33,7 @@ if (isset($_GET['id']) && is_numeric($_GET['id'])) {
         exit;
     }
 
+    // 编辑时检查该QQ是否已注册
     if (!empty($sponsor_info['qq'])) {
         $check_stmt = mysqli_prepare($conn, "SELECT nickname FROM user WHERE qq = ? AND status = 1");
         mysqli_stmt_bind_param($check_stmt, 's', $sponsor_info['qq']);
@@ -59,11 +60,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $create_time = str_replace('T', ' ', $create_time) . ':00';
     }
 
+    // 校验QQ号
     if (empty($qq)) {
         $error = '请输入QQ号';
     } elseif (!preg_match('/^[1-9][0-9]{4,14}$/', $qq)) {
         $error = 'QQ号格式不正确';
     } else {
+        // 检查QQ号是否已被其他赞助者使用（编辑时排除自己）
         if ($is_edit) {
             $check_stmt = mysqli_prepare($conn, "SELECT id FROM sponsor WHERE qq = ? AND id != ?");
             mysqli_stmt_bind_param($check_stmt, 'si', $qq, $id);
@@ -77,6 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (mysqli_stmt_num_rows($check_stmt) > 0) {
             $error = '该QQ号已存在于赞助者列表中';
         } else {
+            // 检查用户表中是否已有该QQ
             $user_stmt = mysqli_prepare($conn, "SELECT id, nickname FROM user WHERE qq = ? AND status = 1");
             mysqli_stmt_bind_param($user_stmt, 's', $qq);
             mysqli_stmt_execute($user_stmt);
@@ -84,12 +88,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $user = mysqli_fetch_assoc($user_result);
 
             if ($user) {
+                // 已注册用户，直接使用用户表昵称
                 $name = $user['nickname'];
-                // 同步更新用户表的赞助状态和累计赞助金额
+                // 更新用户表的赞助状态和累计赞助金额
                 $update_user = mysqli_prepare($conn, "UPDATE user SET is_sponsor = 1, sponsor_amount = sponsor_amount + ? WHERE id = ?");
                 mysqli_stmt_bind_param($update_user, 'di', $money, $user['id']);
                 mysqli_stmt_execute($update_user);
             } else {
+                // QQ号未注册，需要昵称
                 if (empty($name)) {
                     $error = '该QQ号未注册，请手动输入昵称';
                 }
@@ -190,6 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             </div>
 
+            <!-- QQ头像预览 -->
             <div class="mt-6 pt-6" style="border-top: 1px solid var(--border-color);">
                 <label class="block text-sm font-medium mb-2" style="color: var(--text-primary);">头像预览</label>
                 <div id="avatarPreview" class="flex items-center gap-4">
@@ -222,9 +229,11 @@ let nameRequired = <?php echo ($is_edit && $qq_registered) ? 'false' : 'true'; ?
 function fetchQQInfo() {
     const qq = document.getElementById('qq').value.trim();
     if (qq && /^[1-9][0-9]{4,14}$/.test(qq)) {
+        // 更新头像预览
         const preview = document.getElementById('avatarPreview');
         preview.innerHTML = `<img src="https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=640" class="w-16 h-16 rounded-full object-cover" style="border: 1px solid var(--border-color);" alt="头像" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><div class="w-16 h-16 rounded-full flex items-center justify-center hidden" style="background: var(--bg-secondary); color: var(--text-secondary);"><i class="fas fa-user text-2xl"></i></div>`;
 
+        // 检查QQ是否已注册
         fetch('?check_qq=' + encodeURIComponent(qq))
             .then(r => r.json())
             .then(data => {
@@ -248,6 +257,7 @@ function fetchQQInfo() {
     }
 }
 
+// 表单提交前验证
 document.getElementById('sponsorForm').addEventListener('submit', function(e) {
     if (nameRequired) {
         const name = document.getElementById('name').value.trim();

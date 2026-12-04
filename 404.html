@@ -1,49 +1,7 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>页面不存在 · 404</title>
-    <script src="https://cdn.jsdelivr.net/npm/tailwindcss-cdn@3.4.10/tailwindcss.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
-    <style>
-        body {
-            min-height: 100vh;
-            background: linear-gradient(135deg, #f0f9ff 0%, #e0e7ff 100%);
-        }
-        .float {
-            animation: float 3s ease-in-out infinite;
-        }
-        @keyframes float {
-            0%,100% { transform: translateY(0px); }
-            50% { transform: translateY(-15px); }
-        }
-    </style>
-</head>
-<body class="flex flex-col items-center justify-center text-center px-4">
-
-    <div class="float text-[8rem] text-indigo-400 mb-6">
-        <i class="fa-solid fa-cloud"></i>
-    </div>
-
-    <h1 class="text-[clamp(3rem,8vw,5rem)] font-bold text-indigo-600">404</h1>
-    <p class="text-lg text-gray-600 mt-2 mb-8">页面不见了，它可能迷路了～</p>
-
-    <a href="/index.php" id="home-link" class="px-6 py-3 bg-indigo-600 text-white rounded-xl shadow-lg hover:bg-indigo-700 hover:shadow-xl transition-all duration-300 flex items-center gap-2">
-        <i class="fa-solid fa-house"></i>
-        返回主页
-    </a>
-
-    <p class="text-xs text-gray-400 mt-16">A tiny spark can set the whole prairie ablaze.</p>
-
-    <script>
-        // 主页入口跟随当前访问域名自动变化，部署到任意域名均无需修改
-        var homeLink = document.getElementById('home-link');
-        if (homeLink) {
-            homeLink.href = window.location.origin + '/index.php';
-        }
-    </script>
-
+<html>
+<head><title>404 Not Found</title></head>
+<body>
+<center><h1>404 Not Found</h1></center>
+<hr><center>nginx</center>
 </body>
 </html>

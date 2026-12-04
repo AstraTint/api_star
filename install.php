@@ -12,6 +12,7 @@ if (version_compare(PHP_VERSION, '7.3.0', '<') || version_compare(PHP_VERSION, '
 
 require_once 'function.php';
 
+// 检查数据库连接
 if (!$conn) {
     die('<div style="max-width:600px;margin:50px auto;padding:20px;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,0.1);">
         <h1 style="color:#e53e3e;">数据库连接失败！</h1>
@@ -19,6 +20,7 @@ if (!$conn) {
     </div>');
 }
 
+// 检查是否已安装
 $check_table = mysqli_query($conn, "SHOW TABLES LIKE 'api_list'");
 if (mysqli_num_rows($check_table) > 0) {
     die('
@@ -29,10 +31,13 @@ if (mysqli_num_rows($check_table) > 0) {
     </div>');
 }
 
+// 开始创建数据表
 mysqli_query($conn, "SET SQL_MODE = ''");
 
+// 开始创建数据表
 $sql_list = [];
 
+// 1. API接口列表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `api_list` (
     `id` INT PRIMARY KEY AUTO_INCREMENT COMMENT '接口唯一ID',
@@ -48,6 +53,7 @@ CREATE TABLE IF NOT EXISTS `api_list` (
     `update_time` TIMESTAMP NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API接口列表';";
 
+// 2. API调用统计表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `api_count` (
     `id` INT PRIMARY KEY AUTO_INCREMENT,
@@ -57,6 +63,7 @@ CREATE TABLE IF NOT EXISTS `api_count` (
     UNIQUE KEY `api_date` (`api_id`,`call_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API调用统计表';";
 
+// 3. API缓存表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `api_cache` (
     `id` INT PRIMARY KEY AUTO_INCREMENT,
@@ -67,6 +74,7 @@ CREATE TABLE IF NOT EXISTS `api_cache` (
     UNIQUE KEY `api_key` (`api_id`,`cache_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API缓存表';";
 
+// 4. 友链表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `friend_links` (
     `id` INT PRIMARY KEY AUTO_INCREMENT,
@@ -81,6 +89,7 @@ CREATE TABLE IF NOT EXISTS `friend_links` (
     `create_time` TIMESTAMP NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='友链表';";
 
+// 5. 管理员表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `admin` (
     `id` INT PRIMARY KEY AUTO_INCREMENT,
@@ -91,6 +100,7 @@ CREATE TABLE IF NOT EXISTS `admin` (
     `create_time` TIMESTAMP NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='管理员表';";
 
+// 6. IP失败次数锁表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `ip_lock` (
     `id` INT NOT NULL AUTO_INCREMENT,
@@ -101,6 +111,7 @@ CREATE TABLE IF NOT EXISTS `ip_lock` (
     KEY `attempt_time` (`attempt_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='IP访问次数锁';";
 
+// 7. IP黑名单表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `ip_blacklist` (
     `id` INT NOT NULL AUTO_INCREMENT,
@@ -113,6 +124,7 @@ CREATE TABLE IF NOT EXISTS `ip_blacklist` (
     KEY `expire_at` (`expire_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='IP黑名单';";
 
+// 8. 赞助者表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `sponsor` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -125,6 +137,7 @@ CREATE TABLE IF NOT EXISTS `sponsor` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='赞助者表';";
 
+// 9. API Key表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `api_key` (
     `id` INT(11) NOT NULL AUTO_INCREMENT,
@@ -136,6 +149,7 @@ CREATE TABLE IF NOT EXISTS `api_key` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API密钥表';
 ";
 
+// 10. 用户表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `user` (
     `id` INT PRIMARY KEY AUTO_INCREMENT,
@@ -158,6 +172,7 @@ CREATE TABLE IF NOT EXISTS `user` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
 ";
 
+// 11. 问题反馈表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `feedback` (
     `id` INT(11) NOT NULL AUTO_INCREMENT,
@@ -173,6 +188,7 @@ CREATE TABLE IF NOT EXISTS `feedback` (
     KEY `create_time` (`create_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='问题反馈表';";
 
+// 12. 反馈回复记录表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `feedback_reply` (
     `id` INT(11) NOT NULL AUTO_INCREMENT,
@@ -184,6 +200,7 @@ CREATE TABLE IF NOT EXISTS `feedback_reply` (
     KEY `idx_feedback_id` (`feedback_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='反馈回复记录表';";
 
+// 13. API调用记录表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `api_call_log` (
     `id` INT(11) NOT NULL AUTO_INCREMENT,
@@ -201,6 +218,38 @@ CREATE TABLE IF NOT EXISTS `api_call_log` (
     KEY `apikey` (`apikey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API调用记录表';";
 
+// 14. 工单表
+$sql_list[] = "
+CREATE TABLE IF NOT EXISTS `ticket` (
+    `id` INT(11) NOT NULL AUTO_INCREMENT,
+    `qq` VARCHAR(20) NOT NULL COMMENT '用户QQ号',
+    `nickname` VARCHAR(50) DEFAULT '' COMMENT '用户昵称',
+    `title` VARCHAR(200) NOT NULL COMMENT '工单标题',
+    `status` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '状态：0待处理 1处理中 2已关闭',
+    `last_reply_time` TIMESTAMP NULL DEFAULT NULL COMMENT '最后回复时间',
+    `last_reply_type` TINYINT(1) DEFAULT 0 COMMENT '最后回复者类型：0用户 1管理员',
+    `create_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_qq` (`qq`),
+    KEY `idx_status` (`status`),
+    KEY `idx_last_reply_time` (`last_reply_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工单表';";
+
+// 15. 工单消息表
+$sql_list[] = "
+CREATE TABLE IF NOT EXISTS `ticket_message` (
+    `id` INT(11) NOT NULL AUTO_INCREMENT,
+    `ticket_id` INT(11) NOT NULL COMMENT '关联工单ID',
+    `type` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '发送者类型：0用户 1管理员',
+    `sender_name` VARCHAR(50) DEFAULT '' COMMENT '发送者名称',
+    `content` TEXT NOT NULL COMMENT '消息内容',
+    `create_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发送时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_ticket_id` (`ticket_id`),
+    KEY `idx_create_time` (`create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工单消息表';";
+
+// 16. 邮箱配置表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `mail_config` (
     `id` INT(11) NOT NULL AUTO_INCREMENT,
@@ -216,8 +265,18 @@ CREATE TABLE IF NOT EXISTS `mail_config` (
     PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='邮箱配置表';";
 
+// 插入默认空记录
 $sql_list[] = "INSERT IGNORE INTO `mail_config` (`id`) VALUES (1);";
 
+// 17. 站点配置表（key-value 结构，替代 Cache/config.json）
+$sql_list[] = "
+CREATE TABLE IF NOT EXISTS `site_config` (
+    `key` VARCHAR(64) NOT NULL PRIMARY KEY COMMENT '配置项名称',
+    `value` LONGTEXT COMMENT '配置值',
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='站点配置表';";
+
+// 17. 赞助等级配置表
 $sql_list[] = "
 CREATE TABLE IF NOT EXISTS `sponsor_levels` (
     `id` INT(11) NOT NULL AUTO_INCREMENT,
@@ -229,6 +288,7 @@ CREATE TABLE IF NOT EXISTS `sponsor_levels` (
     PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='赞助等级配置表';";
 
+// 插入默认四个等级
 $sql_list[] = "INSERT IGNORE INTO `sponsor_levels` (`id`, `name`, `min_amount`, `color`, `icon`, `sort_order`) VALUES
 (1, '铜牌赞助', 0.01, '#ea580c', 'fas fa-star', 1),
 (2, '银牌赞助', 10.00, '#6b7280', 'fas fa-award', 2),
@@ -236,6 +296,7 @@ $sql_list[] = "INSERT IGNORE INTO `sponsor_levels` (`id`, `name`, `min_amount`, 
 (4, '钻石赞助', 100.00, '#8b5cf6', 'fas fa-gem', 4);";
 
 
+// 执行所有SQL
 $success = true;
 foreach ($sql_list as $sql) {
     if (!mysqli_query($conn, $sql)) {
@@ -244,6 +305,7 @@ foreach ($sql_list as $sql) {
     }
 }
 
+// 插入默认管理员：admin / fanxing_123456
 if ($success) {
     $username = 'admin';
     $password = password_hash('fanxing_123456', PASSWORD_DEFAULT);
@@ -251,13 +313,14 @@ if ($success) {
     file_put_contents('install.lock', date('Y-m-d H:i:s'));
 }
 
+// 自动创建Cache目录存放配置
 if (!is_dir(__DIR__ . '/Cache')) {
     mkdir(__DIR__ . '/Cache', 0777, true);
 }
 $default_config = [
-    'site_name' => '繁星API管理系统',
+    'site_name' => '繁星API',
     'site_desc' => '免费、稳定、高效的API接口',
-    'notice' => '本系统作者QQ: 1431136407\n作者官群: 547588977'
+    'notice' => '本系统作者QQ: \n作者官群: '
 ];
 file_put_contents(__DIR__ . '/Cache/config.json', json_encode($default_config, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 ?>

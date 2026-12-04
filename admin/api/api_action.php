@@ -1,12 +1,13 @@
 <?php
-require_once '../function.php';
-require_once '../../function.php';
+require_once __DIR__ . '/../function.php';
+require_once __DIR__ . '/../../function.php';
 checkLogin();
 
 global $conn;
 
 $response = ['success' => false, 'message' => ''];
 
+// 检查数据库连接
 if (DB_CONNECT_ERROR || !$conn) {
     $response['message'] = '数据库连接失败，请检查配置';
     header('Content-Type: application/json');
@@ -21,7 +22,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'delete':
             if (isset($_POST['id']) && is_numeric($_POST['id'])) {
                 $id = intval($_POST['id']);
+                // 删除接口
                 mysqli_query($conn, "DELETE FROM api_list WHERE id = {$id}");
+                // 删除对应的统计和缓存
                 mysqli_query($conn, "DELETE FROM api_count WHERE api_id = {$id}");
                 mysqli_query($conn, "DELETE FROM api_cache WHERE api_id = {$id}");
                 $response['success'] = true;

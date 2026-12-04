@@ -1,12 +1,13 @@
 <?php
-require_once '../function.php';
-require_once '../../function.php';
+require_once __DIR__ . '/../function.php';
+require_once __DIR__ . '/../../function.php';
 checkLogin();
 
 global $conn;
 
 $response = ['success' => false, 'message' => ''];
 
+// 检查数据库连接
 if (DB_CONNECT_ERROR || !$conn) {
     $response['message'] = '数据库连接失败，请检查配置';
     header('Content-Type: application/json');
@@ -21,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'delete':
             if (isset($_POST['id']) && is_numeric($_POST['id'])) {
                 $id = intval($_POST['id']);
+                // 同时删除回复记录
                 mysqli_query($conn, "DELETE FROM feedback_reply WHERE feedback_id = ?");
                 $stmt = mysqli_prepare($conn, "DELETE FROM feedback WHERE id = ?");
                 mysqli_stmt_bind_param($stmt, "i", $id);
@@ -61,6 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $response['message'] = '请填写回复内容';
                 } else {
                     $reply_time = date('Y-m-d H:i:s');
+                    // 插入回复记录到 feedback_reply 表
                     $stmt = mysqli_prepare($conn, "INSERT INTO feedback_reply (feedback_id, type, content, reply_time) VALUES (?, 1, ?, ?)");
                     mysqli_stmt_bind_param($stmt, "iss", $id, $reply, $reply_time);
                     

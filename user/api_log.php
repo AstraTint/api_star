@@ -86,17 +86,18 @@ if ($ip_stmt) {
 .log-table { width:100%; border-collapse: collapse; }
 .log-table th { padding: 0.75rem 1rem; text-align: left; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); border-bottom: 1px solid var(--border-color); white-space: nowrap; }
 .log-table td { padding: 0.75rem 1rem; font-size: 0.8125rem; border-bottom: 1px solid var(--border-color); color: var(--text-primary); }
-.log-table tr:hover td { background: var(--hover-bg, rgba(59,130,246,0.05)); }
-.log-table code { font-size: 0.75rem; padding: 0.25rem 0.5rem; border-radius: 0.375rem; background: var(--hover-bg, rgba(59,130,246,0.08)); color: var(--text-secondary); }
+.log-table tr:hover td { background: var(--hover-bg, rgba(99,102,241,0.05)); }
+.log-table code { font-size: 0.75rem; padding: 0.25rem 0.5rem; border-radius: 0.375rem; background: var(--hover-bg, rgba(99,102,241,0.08)); color: var(--text-secondary); }
 .log-card { padding: 1rem; border-radius: 0.75rem; border: 1px solid var(--border-color); background: var(--bg-card); margin-bottom: 0.5rem; }
 .log-empty { text-align: center; padding: 3rem 1rem; color: var(--text-secondary); }
 .log-empty i { font-size: 3rem; margin-bottom: 1rem; opacity: 0.3; }
-.ip-bar-container { height: 6px; border-radius: 3px; background: var(--hover-bg, rgba(59,130,246,0.08)); overflow: hidden; }
+.ip-bar-container { height: 6px; border-radius: 3px; background: var(--hover-bg, rgba(99,102,241,0.08)); overflow: hidden; }
 .ip-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--primary), var(--primary-hover, #818cf8)); transition: width 0.3s; }
 </style>
 
 <div class="log-page-wrap">
 
+<!-- 统计卡片 -->
 <div class="grid grid-cols-3 gap-3 mb-4">
     <div class="log-stat-card text-center">
         <p class="text-xs font-medium mb-1" style="color:var(--text-secondary);">今日调用</p>
@@ -112,6 +113,7 @@ if ($ip_stmt) {
     </div>
 </div>
 
+<!-- IP 调用统计 -->
 <?php if (!empty($ip_stats)): ?>
 <div class="pc-card mb-4" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:1rem;padding:1.25rem;">
     <h3 class="text-sm font-semibold mb-3" style="color:var(--text-primary);"><i class="fas fa-chart-bar mr-1.5" style="color:var(--primary);"></i>IP 调用统计</h3>
@@ -133,19 +135,20 @@ if ($ip_stmt) {
 </div>
 <?php endif; ?>
 
+<!-- 搜索栏 -->
 <div class="log-search-box mb-4">
     <i class="fas fa-search"></i>
     <input type="text" id="logSearchInput" placeholder="搜索接口名称、API Key、IP..." oninput="filterLogs()">
 </div>
 
+<!-- PC 端表格 -->
 <div class="hidden md:block overflow-x-auto" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:1rem;overflow:hidden;">
     <table class="log-table">
         <thead>
             <tr>
                 <th>#</th>
                 <th>接口名称</th>
-                <th>API Key</th>
-                <th>调用IP</th>
+                <th>API Key / 调用 IP</th>
                 <th>调用时间</th>
             </tr>
         </thead>
@@ -154,8 +157,13 @@ if ($ip_stmt) {
             <tr>
                 <td style="color:var(--text-secondary);"><?php echo $i + 1; ?></td>
                 <td><span style="color:var(--text-primary);font-weight:500;"><?php echo htmlspecialchars($item['api_name'] ?: '未知接口'); ?></span></td>
-                <td><code><?php echo htmlspecialchars($item['apikey_masked']); ?></code></td>
-                <td style="color:var(--text-secondary);"><?php echo htmlspecialchars($item['ip']); ?></td>
+                <td>
+                    <code style="display:block;"><?php echo htmlspecialchars($item['apikey_masked']); ?></code>
+                    <span style="display:block;margin-top:3px;font-size:0.7rem;color:var(--text-secondary);">
+                        <i class="fas fa-globe" style="font-size:0.6rem;opacity:.7;"></i>
+                        <?php echo htmlspecialchars($item['ip']); ?>
+                    </span>
+                </td>
                 <td style="color:var(--text-secondary);font-size:0.75rem;white-space:nowrap;"><?php echo $item['call_time']; ?></td>
             </tr>
             <?php endforeach; ?>
@@ -163,6 +171,7 @@ if ($ip_stmt) {
     </table>
 </div>
 
+<!-- 手机端卡片 -->
 <div class="md:hidden" id="logCardList">
     <?php if (empty($list)): ?>
     <div class="log-empty">
@@ -176,16 +185,26 @@ if ($ip_stmt) {
             <span style="color:var(--text-primary);font-weight:500;font-size:0.875rem;"><?php echo htmlspecialchars($item['api_name'] ?: '未知接口'); ?></span>
             <span style="color:var(--text-secondary);font-size:0.75rem;">#<?php echo $i + 1; ?></span>
         </div>
-        <div class="grid grid-cols-2 gap-1.5" style="color:var(--text-secondary);font-size:0.75rem;">
-            <div><i class="fas fa-key mr-1"></i><?php echo htmlspecialchars($item['apikey_masked']); ?></div>
-            <div><i class="fas fa-globe mr-1"></i><?php echo htmlspecialchars($item['ip']); ?></div>
-            <div class="col-span-2"><i class="fas fa-clock mr-1"></i><?php echo $item['call_time']; ?></div>
+        <div style="color:var(--text-secondary);font-size:0.75rem;">
+            <div style="display:flex;align-items:center;gap:6px;">
+                <i class="fas fa-key" style="opacity:.7;"></i>
+                <span><?php echo htmlspecialchars($item['apikey_masked']); ?></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+                <i class="fas fa-globe" style="opacity:.7;"></i>
+                <span><?php echo htmlspecialchars($item['ip']); ?></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+                <i class="fas fa-clock" style="opacity:.7;"></i>
+                <span><?php echo $item['call_time']; ?></span>
+            </div>
         </div>
     </div>
     <?php endforeach; ?>
     <?php endif; ?>
 </div>
 
+<!-- 底部计数 -->
 <p class="text-center text-xs mt-4 mb-4" style="color:var(--text-secondary);" id="logCount">共 <?php echo $total_count; ?> 条记录</p>
 
 </div>

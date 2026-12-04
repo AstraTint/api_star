@@ -70,11 +70,32 @@ if (defined('DB_CONNECT_ERROR') && DB_CONNECT_ERROR) {
         $recent_feedback[] = $row;
     }
 
-    // 最近用户登录记录
-    $recent_logins_result = mysqli_query($conn, "SELECT u.nickname, u.qq, u.last_login_time, u.last_login_ip FROM user u WHERE u.last_login_time IS NOT NULL ORDER BY u.last_login_time DESC LIMIT 5");
+    // 最近用户登录动态（2026-12-04 改为读 user_login_log，含 IP / 结果 / 设备）
     $recent_logins = [];
-    while ($row = mysqli_fetch_assoc($recent_logins_result)) {
-        $recent_logins[] = $row;
+    $__tbl = mysqli_query($conn, "SHOW TABLES LIKE 'user_login_log'");
+    if ($__tbl && mysqli_num_rows($__tbl) > 0) {
+        $__sql = "SELECT l.qq, l.nickname, l.real_ip, l.ip, l.ip_source, l.cdn_name,
+                         l.user_agent, l.result, l.fail_reason, l.created_at,
+                         u.nickname AS cur_nickname, u.avatar, u.status
+                  FROM user_login_log l
+                  LEFT JOIN user u ON u.qq = l.qq
+                  ORDER BY l.id DESC LIMIT 8";
+        $recent_logins_result = mysqli_query($conn, $__sql);
+        while ($recent_logins_result && $row = mysqli_fetch_assoc($recent_logins_result)) {
+            // 兼容旧模板字段
+            $row['last_login_time'] = $row['created_at'];
+            $row['last_login_ip']   = $row['real_ip'] ?: $row['ip'];
+            $row['nickname']        = $row['cur_nickname'] ?: ($row['nickname'] ?: $row['qq']);
+            $recent_logins[] = $row;
+        }
+    }
+    // 表不存在或没有记录时，退回原来的 user 表快照
+    if (empty($recent_logins)) {
+        $recent_logins_result = mysqli_query($conn, "SELECT u.nickname, u.qq, u.last_login_time, u.last_login_ip FROM user u WHERE u.last_login_time IS NOT NULL ORDER BY u.last_login_time DESC LIMIT 8");
+        while ($recent_logins_result && $row = mysqli_fetch_assoc($recent_logins_result)) {
+            $row['result'] = 1;
+            $recent_logins[] = $row;
+        }
     }
 }
 
@@ -161,17 +182,10 @@ $call_trend = trendCalc($call_chart, 'count');
 .trend-up { color: #10b981; }
 .trend-down { color: #ef4444; }
 .trend-flat { color: var(--text-secondary); }
-
-html.dark .trend-up { color: #34d399; }
-html.dark .trend-down { color: #f87171; }
-
-@media (prefers-color-scheme: dark) {
-    .trend-up { color: #34d399; }
-    .trend-down { color: #f87171; }
-}
 </style>
 
 <div class="max-w-7xl mx-auto space-y-6">
+    <!-- Hero Section -->
     <div class="glass-card rounded-2xl p-6 lg:p-8 animate-fade-in">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
@@ -194,7 +208,9 @@ html.dark .trend-down { color: #f87171; }
         </div>
     </div>
 
+    <!-- Stats Cards Row -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+        <!-- Total APIs -->
         <div class="glass-card glass-card-hover stat-card api rounded-xl p-5 animate-fade-in" style="animation-delay: 0.05s;">
             <div class="flex items-start justify-between">
                 <div>
@@ -210,12 +226,13 @@ html.dark .trend-down { color: #f87171; }
                         <?php endif; ?>
                     </div>
                 </div>
-                <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style="background: rgba(59,130,246,0.1);">
+                <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style="background: rgba(99,102,241,0.1);">
                     <i class="fas fa-th-list text-lg" style="color: var(--primary);"></i>
                 </div>
             </div>
         </div>
 
+        <!-- Total Calls -->
         <div class="glass-card glass-card-hover stat-card calls rounded-xl p-5 animate-fade-in" style="animation-delay: 0.1s;">
             <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -236,6 +253,7 @@ html.dark .trend-down { color: #f87171; }
                     <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style="background: rgba(16,185,129,0.1);">
                         <i class="fas fa-play-circle text-lg" style="color: #10b981;"></i>
                     </div>
+                    <!-- Mini Sparkline SVG -->
                     <svg class="sparkline" viewBox="0 0 80 32" preserveAspectRatio="none">
                         <?php
                         $spark_values = array_column($call_chart, 'count');
@@ -255,6 +273,7 @@ html.dark .trend-down { color: #f87171; }
             </div>
         </div>
 
+        <!-- Active Users -->
         <div class="glass-card glass-card-hover stat-card users rounded-xl p-5 animate-fade-in" style="animation-delay: 0.15s;">
             <div class="flex items-start justify-between">
                 <div>
@@ -270,6 +289,7 @@ html.dark .trend-down { color: #f87171; }
             </div>
         </div>
 
+        <!-- Pending Feedback -->
         <div class="glass-card glass-card-hover stat-card feedback rounded-xl p-5 animate-fade-in" style="animation-delay: 0.2s;">
             <div class="flex items-start justify-between">
                 <div>
@@ -286,7 +306,9 @@ html.dark .trend-down { color: #f87171; }
         </div>
     </div>
 
+    <!-- Main Chart + Side Info -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+        <!-- Chart -->
         <div class="lg:col-span-2 glass-card rounded-xl p-5 lg:p-6 animate-fade-in" style="animation-delay: 0.25s;">
             <div class="flex items-center justify-between mb-6">
                 <div class="flex items-center gap-3">
@@ -307,6 +329,7 @@ html.dark .trend-down { color: #f87171; }
             </div>
         </div>
 
+        <!-- Server Status -->
         <div class="glass-card rounded-xl p-5 lg:p-6 animate-fade-in" style="animation-delay: 0.3s;">
             <div class="flex items-center gap-3 mb-5">
                 <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: rgba(16,185,129,0.1);">
@@ -341,7 +364,7 @@ html.dark .trend-down { color: #f87171; }
                 </div>
                 <div class="flex items-center justify-between p-3 rounded-lg" style="background: var(--bg-secondary);">
                     <div class="flex items-center gap-3">
-                        <div class="server-status-dot" style="background: #3b82f6;"></div>
+                        <div class="server-status-dot" style="background: #8b5cf6;"></div>
                         <span class="text-sm" style="color: var(--text-secondary);">运行模式</span>
                     </div>
                     <span class="text-sm font-medium" style="color: var(--text-primary);"><?php echo $run_mode; ?></span>
@@ -357,7 +380,9 @@ html.dark .trend-down { color: #f87171; }
         </div>
     </div>
 
+    <!-- Bottom Row: Recent Activity + Top APIs + Recent Feedback -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+        <!-- Recent API Calls -->
         <div class="glass-card rounded-xl p-5 lg:p-6 animate-fade-in" style="animation-delay: 0.35s;">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
@@ -388,6 +413,7 @@ html.dark .trend-down { color: #f87171; }
             <?php endif; ?>
         </div>
 
+        <!-- Top APIs -->
         <div class="glass-card rounded-xl p-5 lg:p-6 animate-fade-in" style="animation-delay: 0.4s;">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
@@ -422,6 +448,7 @@ html.dark .trend-down { color: #f87171; }
             <?php endif; ?>
         </div>
 
+        <!-- Recent Feedback -->
         <div class="glass-card rounded-xl p-5 lg:p-6 animate-fade-in" style="animation-delay: 0.45s;">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
@@ -463,6 +490,7 @@ html.dark .trend-down { color: #f87171; }
         </div>
     </div>
 
+    <!-- 用户登录监控 -->
     <div class="glass-card rounded-xl p-5 lg:p-6 animate-fade-in" style="animation-delay: 0.5s;">
         <div class="flex items-center justify-between mb-4">
             <div class="flex items-center gap-3">
@@ -479,19 +507,72 @@ html.dark .trend-down { color: #f87171; }
             <p class="text-sm" style="color: var(--text-secondary);">暂无登录记录</p>
         </div>
         <?php else: ?>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <?php foreach ($recent_logins as $login): ?>
-            <div class="flex items-center gap-3 p-3 rounded-lg" style="background: var(--bg-secondary);">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style="background: rgba(16,185,129,0.1);">
-                    <i class="fas fa-sign-in-alt text-xs" style="color: #10b981;"></i>
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <?php foreach ($recent_logins as $login):
+                $ok    = ((int)($login['result'] ?? 1)) === 1;
+                $nick  = $login['nickname'] ?? ($login['qq'] ?? '未知用户');
+                $ip    = $login['last_login_ip'] ?? '';
+                $sts   = (int)($login['status'] ?? 1);
+                $ts    = !empty($login['last_login_time']) ? strtotime($login['last_login_time']) : 0;
+                // 相对时间
+                if ($ts > 0) {
+                    $diff = time() - $ts;
+                    if ($diff < 60)          $rel = '刚刚';
+                    elseif ($diff < 3600)    $rel = floor($diff / 60) . ' 分钟前';
+                    elseif ($diff < 86400)   $rel = floor($diff / 3600) . ' 小时前';
+                    elseif ($diff < 2592000) $rel = floor($diff / 86400) . ' 天前';
+                    else                     $rel = date('Y-m-d', $ts);
+                } else {
+                    $rel = '-';
+                }
+            ?>
+            <div class="p-3 rounded-xl" style="background: var(--bg-secondary);">
+                <div class="flex items-start gap-2.5">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+                         style="background: <?php echo $ok ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'; ?>;">
+                        <i class="fas <?php echo $ok ? 'fa-sign-in-alt' : 'fa-user-slash'; ?> text-xs"
+                           style="color: <?php echo $ok ? '#10b981' : '#ef4444'; ?>;"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <p class="text-sm font-medium truncate" style="color: var(--text-primary);">
+                                <?php echo htmlspecialchars($nick); ?>
+                            </p>
+                            <?php if ($sts !== 1): ?>
+                                <span class="badge badge-danger" style="font-size:10px;">封禁</span>
+                            <?php elseif ($ok): ?>
+                                <span class="badge badge-success" style="font-size:10px;">成功</span>
+                            <?php else: ?>
+                                <span class="badge badge-danger" style="font-size:10px;">失败</span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!empty($login['qq'])): ?>
+                        <p class="text-[11px] truncate" style="color: var(--text-secondary);">
+                            QQ <?php echo htmlspecialchars($login['qq']); ?>
+                        </p>
+                        <?php endif; ?>
+                        <p class="text-[11px] font-mono truncate" style="color: var(--text-secondary);" title="<?php echo htmlspecialchars($ip); ?>">
+                            <i class="fas fa-location-dot mr-0.5" style="opacity:.5"></i><?php echo htmlspecialchars($ip ?: '未知IP'); ?>
+                            <?php if (!empty($login['cdn_name'])): ?>
+                                <span class="opacity-60">· <?php echo htmlspecialchars($login['cdn_name']); ?></span>
+                            <?php endif; ?>
+                        </p>
+                        <p class="text-[11px] mt-0.5" style="color: var(--text-secondary); opacity:.75;"
+                           title="<?php echo htmlspecialchars((string)($login['last_login_time'] ?? '')); ?>">
+                            <?php echo $rel; ?>
+                            <?php if (!$ok && !empty($login['fail_reason'])): ?>
+                                · <?php echo htmlspecialchars($login['fail_reason']); ?>
+                            <?php endif; ?>
+                        </p>
+                    </div>
                 </div>
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm font-medium truncate" style="color: var(--text-primary);"><?php echo htmlspecialchars($login['nickname'] ?? $login['qq'] ?? '未知用户'); ?></p>
-                    <p class="text-xs font-mono truncate" style="color: var(--text-secondary);"><?php echo htmlspecialchars($login['last_login_ip'] ?? ''); ?></p>
-                </div>
-                <span class="text-xs flex-shrink-0" style="color: var(--text-secondary);"><?php echo $login['last_login_time'] ? date('m-d H:i', strtotime($login['last_login_time'])) : '-'; ?></span>
             </div>
             <?php endforeach; ?>
+        </div>
+        <div class="mt-3 text-right">
+            <a href="login_activity.php" class="text-xs" style="color: var(--primary);">
+                查看全部登录动态 <i class="fas fa-arrow-right ml-0.5"></i>
+            </a>
         </div>
         <?php endif; ?>
     </div>
@@ -524,17 +605,14 @@ if (canvas) {
     const animationDuration = 1200;
     let animationId = null;
 
-    const isDark = () => document.documentElement.classList.contains('dark') ||
-        (!document.documentElement.classList.contains('light') && window.matchMedia('(prefers-color-scheme: dark)').matches);
-
+    // 固定日间配色（后台不再支持深色模式）
     function getColors() {
-        const dark = isDark();
         return {
-            primary: dark ? '#818cf8' : '#3b82f6',
-            primaryLight: dark ? 'rgba(129,140,248,0.2)' : 'rgba(59,130,246,0.15)',
-            grid: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
-            text: dark ? '#94a3b8' : '#64748b',
-            textDark: dark ? '#e2e8f0' : '#334155',
+            primary: '#6366f1',
+            primaryLight: 'rgba(99,102,241,0.15)',
+            grid: 'rgba(0,0,0,0.05)',
+            text: '#64748b',
+            textDark: '#334155',
         };
     }
 
@@ -590,7 +668,7 @@ if (canvas) {
         if (points.length > 1) {
             const gradient = ctx.createLinearGradient(0, padding, 0, height - padding);
             gradient.addColorStop(0, colors.primaryLight);
-            gradient.addColorStop(1, 'rgba(59,130,246,0.01)');
+            gradient.addColorStop(1, 'rgba(99,102,241,0.01)');
             ctx.fillStyle = gradient;
             ctx.beginPath();
             ctx.moveTo(points[0].x, height - padding);
@@ -625,7 +703,7 @@ if (canvas) {
         points.forEach((p, i) => {
             ctx.beginPath();
             ctx.arc(p.x, p.y, r + 2, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(59,130,246,0.15)';
+            ctx.fillStyle = 'rgba(99,102,241,0.15)';
             ctx.fill();
             ctx.beginPath();
             ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
@@ -633,7 +711,7 @@ if (canvas) {
             ctx.fill();
             ctx.beginPath();
             ctx.arc(p.x, p.y, r - 2, 0, Math.PI * 2);
-            ctx.fillStyle = isDark() ? '#0f172a' : '#ffffff';
+            ctx.fillStyle = '#ffffff';   // 固定日间配色
             ctx.fill();
         });
 
@@ -703,7 +781,7 @@ if (canvas) {
         ctx.shadowColor = 'rgba(0,0,0,0.2)';
         ctx.shadowBlur = 16;
         ctx.shadowOffsetY = 4;
-        ctx.fillStyle = isDark() ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.95)';
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';   // 固定日间配色
         ctx.strokeStyle = colors.primary;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -729,9 +807,6 @@ if (canvas) {
     }
 
     window.addEventListener('resize', resizeCanvas);
-    // Redraw on theme change
-    const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
-    themeMedia.addEventListener('change', () => drawChart(1));
     resizeCanvas();
 }
 </script>

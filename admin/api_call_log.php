@@ -169,6 +169,7 @@ $log_data_json = json_encode(array_map(function($item) {
     </style>
     <?php endif; ?>
 
+    <!-- 搜索筛选 -->
     <div class="glass-card rounded-2xl p-4 sm:p-6">
         <div class="flex items-center gap-2 mb-4">
             <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: var(--primary-light);">
@@ -206,6 +207,7 @@ $log_data_json = json_encode(array_map(function($item) {
         <p id="filterResult" class="mt-3 text-xs hidden" style="color: var(--text-secondary);">找到 <span id="filterCount" class="font-medium" style="color: var(--primary);">0</span> 条记录</p>
     </div>
 
+    <!-- IP调用统计 -->
     <div class="glass-card rounded-2xl p-4 sm:p-6" id="ipStatsSection">
         <div class="flex items-center justify-between mb-6">
             <h2 class="text-lg font-semibold flex items-center" style="color: var(--text-primary);">
@@ -245,6 +247,7 @@ $log_data_json = json_encode(array_map(function($item) {
                 <p style="color: var(--text-secondary);">暂无IP调用记录</p>
             </div>
         <?php else: ?>
+            <!-- 桌面端表格 -->
             <div class="hidden md:block overflow-x-auto rounded-lg" style="border: 1px solid var(--border-color);">
                 <table class="data-table">
                     <thead>
@@ -304,6 +307,7 @@ $log_data_json = json_encode(array_map(function($item) {
                 </table>
             </div>
             
+            <!-- 移动端卡片式布局 -->
             <div class="md:hidden space-y-3">
                 <?php
                 $max_count = !empty($ip_stats) ? $ip_stats[0]['call_count'] : 1;
@@ -344,6 +348,7 @@ $log_data_json = json_encode(array_map(function($item) {
         <?php endif; ?>
     </div>
 
+    <!-- 调用记录列表 -->
     <div class="glass-card rounded-2xl overflow-hidden">
         <div class="p-4 sm:p-6 flex items-center gap-3" style="border-bottom: 1px solid var(--border-color);">
             <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: var(--primary-light);">
@@ -355,6 +360,7 @@ $log_data_json = json_encode(array_map(function($item) {
             </div>
         </div>
 
+        <!-- 桌面端表格 -->
         <div class="hidden md:block overflow-x-auto" id="desktopLogTable">
             <table class="data-table">
                 <thead>
@@ -371,8 +377,10 @@ $log_data_json = json_encode(array_map(function($item) {
             </table>
         </div>
 
+        <!-- 移动端卡片 -->
         <div class="md:hidden divide-y" style="border-color: var(--border-color);" id="mobileLogCards"></div>
 
+        <!-- 空状态 -->
         <div id="logEmptyState" class="p-12 text-center hidden">
             <div class="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4" style="background: var(--bg-secondary);">
                 <i class="fas fa-search text-2xl" style="color: var(--text-secondary); opacity: 0.5;"></i>
@@ -380,26 +388,32 @@ $log_data_json = json_encode(array_map(function($item) {
             <p style="color: var(--text-secondary);">没有匹配的记录</p>
         </div>
 
+        <!-- 分页 -->
         <div id="logPagination" class="px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3" style="border-top: 1px solid var(--border-color);"></div>
     </div>
 </div>
 
+<!-- 封禁IP弹窗 -->
 <div id="banModal" class="fixed inset-0 bg-black/50 backdrop-filter backdrop-blur-sm z-50 hidden flex items-center justify-center">
     <div class="glass-card rounded-2xl w-full max-w-md mx-4 overflow-hidden" style="max-height:90vh;display:flex;flex-direction:column;">
+        <!-- 头部 -->
         <div class="px-6 pt-5 pb-4 flex justify-between items-center flex-shrink-0" style="border-bottom:1px solid var(--border-color);">
             <h3 class="text-base font-semibold" style="color: var(--text-primary);">封禁IP</h3>
             <button type="button" onclick="closeBanModal()" class="w-8 h-8 rounded-xl flex items-center justify-center" style="color: var(--text-secondary);background:var(--hover-bg);">
                 <i class="fas fa-times text-xs"></i>
             </button>
         </div>
+        <!-- 内容（可滚动） -->
         <div class="px-6 py-5 overflow-y-auto flex-1 space-y-5">
             <p style="color: var(--text-secondary);">确定要封禁IP <span id="banIp" class="font-medium" style="color: var(--text-primary);"></span> 吗？</p>
             
+            <!-- 封禁原因 -->
             <div>
                 <label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color: var(--text-secondary);">封禁原因（选填）</label>
                 <input type="text" id="banReason" placeholder="请输入封禁原因" class="form-input text-sm">
             </div>
             
+            <!-- 封禁时长 -->
             <div>
                 <label class="block text-xs font-medium mb-2 uppercase tracking-wider" style="color: var(--text-secondary);">封禁时长</label>
                 <div class="grid grid-cols-2 gap-2">
@@ -410,6 +424,7 @@ $log_data_json = json_encode(array_map(function($item) {
                 </div>
             </div>
             
+            <!-- 自定义时长 -->
             <div class="pt-4" style="border-top: 1px solid var(--border-color);">
                 <label class="block text-xs font-medium mb-2 uppercase tracking-wider" style="color: var(--text-secondary);">自定义时长</label>
                 <div class="flex gap-2">
@@ -423,6 +438,7 @@ $log_data_json = json_encode(array_map(function($item) {
                 </div>
             </div>
             
+            <!-- 选中的时长 -->
             <div class="p-3 rounded-xl" style="background: var(--hover-bg);border:1px solid var(--border-color);">
                 <p class="text-sm" style="color: var(--text-secondary);">
                     <span>选中的封禁时长：</span>
@@ -431,6 +447,7 @@ $log_data_json = json_encode(array_map(function($item) {
                 <input type="hidden" id="selectedExpire" value="0">
             </div>
         </div>
+        <!-- 底部按钮 -->
         <div class="px-6 py-4 flex justify-end gap-3 flex-shrink-0" style="border-top:1px solid var(--border-color);">
             <button type="button" onclick="closeBanModal()" class="btn btn-secondary">取消</button>
             <button type="button" onclick="confirmBan()" class="btn btn-primary">确定封禁</button>

@@ -74,7 +74,7 @@ function getSponsorLevels() {
         ['name' => '铜牌赞助', 'min' => max(0.01, floatval($config['sponsor_level_bronze'] ?? 0.01)), 'color' => '#ea580c', 'bg' => 'linear-gradient(135deg, #f97316, #ea580c)', 'icon' => 'fas fa-star'],
         ['name' => '银牌赞助', 'min' => floatval($config['sponsor_level_silver'] ?? 10), 'color' => '#6b7280', 'bg' => 'linear-gradient(135deg, #9ca3af, #6b7280)', 'icon' => 'fas fa-award'],
         ['name' => '金牌赞助', 'min' => floatval($config['sponsor_level_gold'] ?? 50), 'color' => '#f59e0b', 'bg' => 'linear-gradient(135deg, #f59e0b, #d97706)', 'icon' => 'fas fa-medal'],
-        ['name' => '钻石赞助', 'min' => floatval($config['sponsor_level_diamond'] ?? 100), 'color' => '#3b82f6', 'bg' => 'linear-gradient(135deg, #3b82f6, #2563eb)', 'icon' => 'fas fa-gem'],
+        ['name' => '钻石赞助', 'min' => floatval($config['sponsor_level_diamond'] ?? 100), 'color' => '#8b5cf6', 'bg' => 'linear-gradient(135deg, #8b5cf6, #7c3aed)', 'icon' => 'fas fa-gem'],
     ];
 }
 
@@ -99,10 +99,12 @@ $sponsor_level = getSponsorLevel($total_sponsor);
 // 赞助功能总开关
 $sponsor_system_enabled = !empty($config['sponsor_enabled']);
 
+// ==================== 非赞助用户提示 ====================
 if (!$is_sponsor):
 ?>
 
 <?php if (!$is_mobile): ?>
+<!-- PC端：非赞助用户提示 -->
 <div style="display:flex;align-items:center;justify-content:center;min-height:60vh;">
     <div class="glass-card" style="border-radius:20px;padding:48px;max-width:420px;text-align:center;">
         <div style="width:64px;height:64px;background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;">
@@ -133,6 +135,7 @@ if (!$is_sponsor):
     </div>
 </div>
 <?php else: ?>
+<!-- 手机端：非赞助用户提示 -->
 <div style="display:flex;align-items:center;justify-content:center;min-height:70vh;padding:0 16px;">
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center w-full" style="max-width:360px;">
         <div style="width:64px;height:64px;background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;">
@@ -165,6 +168,7 @@ if (!$is_sponsor):
 <?php endif; ?>
 
 <?php else: ?>
+<!-- ==================== 赞助用户页面 ==================== -->
 
 <style>
     /* VIP身份卡片 */
@@ -226,19 +230,13 @@ if (!$is_sponsor):
     }
 
     /* 暗色模式适配 */
-    @media (prefers-color-scheme: dark) {
-        .vip-card {
-            background: linear-gradient(135deg, #b45309, #92400e, #78350f);
-            box-shadow: 0 8px 32px rgba(245, 158, 11, 0.25);
-        }
-        .vip-card .vip-shimmer {
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
-        }
-    }
+    
 </style>
 
 <?php if (!$is_mobile): ?>
+<!-- ==================== 电脑端：赞助中心 ==================== -->
 
+<!-- VIP身份卡片 -->
 <div class="vip-card">
     <div class="vip-shimmer"></div>
     <div style="position:relative;z-index:1;">
@@ -286,10 +284,11 @@ if (!$is_sponsor):
     </div>
 </div>
 
+<!-- 等级说明 -->
 <?php if ($sponsor_system_enabled): ?>
 <div class="pc-card mb-6">
     <div class="pc-card-header">
-        <div class="card-icon" style="background:rgba(59,130,246,0.1);color:#3b82f6;"><i class="fas fa-trophy"></i></div>
+        <div class="card-icon" style="background:rgba(139,92,246,0.1);color:#8b5cf6;"><i class="fas fa-trophy"></i></div>
         <h3>赞助等级</h3>
     </div>
     <div class="pc-card-body">
@@ -311,7 +310,7 @@ if (!$is_sponsor):
                     $is_current = true;
                 }
             ?>
-            <div class="flex items-center gap-4" style="padding:12px 16px;border-radius:12px;<?php echo $is_current ? 'background:var(--primary-light);border:1px solid rgba(59,130,246,0.2);' : 'background:var(--bg-main);'; ?>">
+            <div class="flex items-center gap-4" style="padding:12px 16px;border-radius:12px;<?php echo $is_current ? 'background:var(--primary-light);border:1px solid rgba(99,102,241,0.2);' : 'background:var(--bg-main);'; ?>">
                 <div style="width:40px;height:40px;border-radius:12px;background:<?php echo $reached ? $lv['color'] : 'var(--border-color)'; ?>;display:flex;align-items:center;justify-content:center;flex-shrink:0;opacity:<?php echo $reached ? '1' : '0.4'; ?>;">
                     <i class="<?php echo $lv['icon']; ?> text-white" style="font-size:16px;"></i>
                 </div>
@@ -352,7 +351,7 @@ if (!$is_sponsor):
             距离 <strong style="color:<?php echo $next_level['color']; ?>"><?php echo $next_level['name']; ?></strong> 还需赞助 <strong style="color:var(--primary);">&yen;<?php echo formatMoney($next_need); ?></strong>
         </div>
         <?php elseif ($total_sponsor >= $max_level_min): ?>
-        <div style="margin-top:16px;padding:12px 16px;background:rgba(59,130,246,0.08);border-radius:10px;font-size:13px;color:#3b82f6;">
+        <div style="margin-top:16px;padding:12px 16px;background:rgba(139,92,246,0.08);border-radius:10px;font-size:13px;color:#8b5cf6;">
             <i class="fas fa-crown" style="margin-right:6px;"></i>
             恭喜您已达到最高等级！感谢您的支持
         </div>
@@ -361,6 +360,7 @@ if (!$is_sponsor):
 </div>
 <?php endif; ?>
 
+<!-- 赞助记录 -->
 <div class="pc-card mb-6">
     <div class="pc-card-header">
         <div class="card-icon" style="background:rgba(245,158,11,0.1);color:#f59e0b;"><i class="fas fa-history"></i></div>
@@ -404,9 +404,10 @@ if (!$is_sponsor):
     </div>
 </div>
 
+<!-- 赞助专属接口 -->
 <div class="pc-card mb-6">
     <div class="pc-card-header">
-        <div class="card-icon" style="background:rgba(59,130,246,0.1);color:#3b82f6;"><i class="fas fa-crown"></i></div>
+        <div class="card-icon" style="background:rgba(139,92,246,0.1);color:#8b5cf6;"><i class="fas fa-crown"></i></div>
         <h3>赞助专属接口</h3>
         <span style="margin-left:auto;font-size:12px;color:var(--text-secondary);"><?php echo count($sponsor_apis); ?> 个接口</span>
     </div>
@@ -479,6 +480,7 @@ if (!$is_sponsor):
     </div>
 </div>
 
+<!-- 赞助特权说明 -->
 <div class="pc-card">
     <div class="pc-card-header">
         <div class="card-icon" style="background:rgba(245,158,11,0.1);color:#f59e0b;"><i class="fas fa-star"></i></div>
@@ -487,7 +489,7 @@ if (!$is_sponsor):
     <div class="pc-card-body">
         <div class="grid grid-cols-3 gap-4">
             <div style="text-align:center;padding:20px 16px;background:var(--bg-main);border-radius:14px;">
-                <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#3b82f6,#2563eb);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">
+                <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#8b5cf6,#7c3aed);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">
                     <i class="fas fa-unlock-alt text-white" style="font-size:18px;"></i>
                 </div>
                 <div style="font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:4px;">专属接口</div>
@@ -514,7 +516,9 @@ if (!$is_sponsor):
 </div>
 
 <?php else: ?>
+<!-- ==================== 手机端：赞助中心 ==================== -->
 
+<!-- VIP身份卡片 -->
 <div class="vip-card" style="border-radius:16px;padding:24px;margin-bottom:16px;">
     <div class="vip-shimmer"></div>
     <div style="position:relative;z-index:1;">
@@ -556,10 +560,11 @@ if (!$is_sponsor):
     </div>
 </div>
 
+<!-- 等级说明 -->
 <?php if ($sponsor_system_enabled): ?>
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
     <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
-        <i class="fas fa-trophy text-blue-500 mr-2"></i> 赞助等级
+        <i class="fas fa-trophy text-purple-500 mr-2"></i> 赞助等级
     </h3>
     <?php
     if (!isset($levels)) {
@@ -579,7 +584,7 @@ if (!$is_sponsor):
                 $is_current = true;
             }
         ?>
-        <div class="flex items-center gap-3 p-3 rounded-lg" style="background:<?php echo $is_current ? 'rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.15);' : '#f9fafb;'; ?>">
+        <div class="flex items-center gap-3 p-3 rounded-lg" style="background:<?php echo $is_current ? 'rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.15);' : '#f9fafb;'; ?>">
             <div style="width:36px;height:36px;border-radius:10px;background:<?php echo $reached ? $lv['color'] : '#e5e7eb'; ?>;display:flex;align-items:center;justify-content:center;flex-shrink:0;opacity:<?php echo $reached ? '1' : '0.4'; ?>;">
                 <i class="<?php echo $lv['icon']; ?> text-white" style="font-size:14px;"></i>
             </div>
@@ -587,7 +592,7 @@ if (!$is_sponsor):
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-medium" style="color:<?php echo $reached ? '#1f2937' : '#9ca3af'; ?>"><?php echo $lv['name']; ?></span>
                     <?php if ($is_current): ?>
-                    <span class="px-1.5 py-0.5 bg-blue-100 text-blue-600 text-xs rounded-full font-medium">当前等级</span>
+                    <span class="px-1.5 py-0.5 bg-purple-100 text-purple-600 text-xs rounded-full font-medium">当前等级</span>
                     <?php endif; ?>
                     <?php if ($reached && !$is_current): ?>
                     <i class="fas fa-check-circle text-green-500" style="font-size:11px;"></i>
@@ -616,12 +621,12 @@ if (!$is_sponsor):
     }
     if ($next_level):
     ?>
-    <div class="mt-3 p-3 rounded-lg text-xs text-gray-500" style="background:rgba(59,130,246,0.08);">
+    <div class="mt-3 p-3 rounded-lg text-xs text-gray-500" style="background:rgba(99,102,241,0.08);">
         <i class="fas fa-arrow-up text-indigo-500 mr-1"></i>
         距离 <strong style="color:<?php echo $next_level['color']; ?>"><?php echo $next_level['name']; ?></strong> 还需赞助 <strong class="text-indigo-500">&yen;<?php echo formatMoney($next_need); ?></strong>
     </div>
     <?php elseif ($total_sponsor >= $max_level_min_mobile): ?>
-    <div class="mt-3 p-3 rounded-lg text-xs" style="background:rgba(59,130,246,0.08);color:#3b82f6;">
+    <div class="mt-3 p-3 rounded-lg text-xs" style="background:rgba(139,92,246,0.08);color:#8b5cf6;">
         <i class="fas fa-crown mr-1"></i>
         恭喜您已达到最高等级！感谢您的支持
     </div>
@@ -629,6 +634,7 @@ if (!$is_sponsor):
 </div>
 <?php endif; ?>
 
+<!-- 赞助记录 -->
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
     <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
         <i class="fas fa-history text-yellow-500 mr-2"></i> 我的赞助记录
@@ -668,9 +674,10 @@ if (!$is_sponsor):
     <?php endif; ?>
 </div>
 
+<!-- 赞助专属接口 -->
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
     <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
-        <i class="fas fa-crown text-blue-500 mr-2"></i> 赞助专属接口
+        <i class="fas fa-crown text-purple-500 mr-2"></i> 赞助专属接口
         <span class="ml-auto text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded-full"><?php echo count($sponsor_apis); ?></span>
     </h3>
     <?php if (empty($sponsor_apis)): ?>
@@ -742,13 +749,14 @@ if (!$is_sponsor):
     <?php endif; ?>
 </div>
 
+<!-- 赞助特权说明 -->
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
     <h3 class="font-semibold text-gray-800 text-sm mb-3 flex items-center">
         <i class="fas fa-star text-yellow-500 mr-2"></i> 赞助特权说明
     </h3>
     <div class="space-y-3">
         <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-            <div style="width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#3b82f6,#2563eb);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <div style="width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#8b5cf6,#7c3aed);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 <i class="fas fa-unlock-alt text-white" style="font-size:14px;"></i>
             </div>
             <div>

@@ -22,37 +22,6 @@ if (isset($_GET['id']) && is_numeric($_GET['id'])) {
 
 // 处理表单提交
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // 检测 post_max_size 超限（此时 $_POST 和 $_FILES 都为空）
-    if (empty($_POST) && empty($_FILES)) {
-        $post_max = ini_get('post_max_size');
-        $upload_max = ini_get('upload_max_filesize');
-        $content_length = isset($_SERVER['CONTENT_LENGTH']) ? intval($_SERVER['CONTENT_LENGTH']) : 0;
-        $post_max_bytes = 0;
-        $unit = strtolower(substr($post_max, -1));
-        $num = (int)$post_max;
-        if ($unit === 'k') $post_max_bytes = $num * 1024;
-        elseif ($unit === 'm') $post_max_bytes = $num * 1024 * 1024;
-        elseif ($unit === 'g') $post_max_bytes = $num * 1024 * 1024 * 1024;
-        else $post_max_bytes = (int)$post_max;
-        $detail = 'post_max_size=' . $post_max . '，upload_max_filesize=' . $upload_max;
-        if ($content_length > 0 && $post_max_bytes > 0 && $content_length > $post_max_bytes) {
-            $detail .= '，本次提交 ' . round($content_length/1024/1024, 2) . 'MB 超过限制';
-        }
-        $error = '提交数据过大（' . $detail . '），请缩小文件（MD 文档限 5MB）或联系管理员调整 php.ini';
-        // 直接跳到渲染，不继续处理后续逻辑
-        goto render_page;
-    }
-
-    // 防止死循环：检测同一会话中是否最近已经处理过
-    if (session_status() === PHP_SESSION_NONE) {
-        @session_start();
-    }
-    if (isset($_SESSION['last_post_time']) && (time() - $_SESSION['last_post_time']) < 2) {
-        $error = '提交过于频繁，请稍后再试';
-        goto render_page;
-    }
-    $_SESSION['last_post_time'] = time();
-
     $name = trim($_POST['name'] ?? '');
     // 只存储相对路径，去掉域名和前缀
     $relative_path = trim($_POST['relative_path'] ?? '');
@@ -99,43 +68,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     $code_json = json_encode($code_data, JSON_UNESCAPED_UNICODE);
-
+    
     // 入库：存储相对路径
-    $success = false;
-    if (!isset($error)) {
-        if ($is_edit) {
-            // 编辑模式
-            $stmt = mysqli_prepare($conn, "UPDATE api_list SET name=?, url=?, method=?, content_type=?, params=?, return_code=?, description=?, status=?, sponsor_min_amount=?,sponsor_level_mode=?,sponsor_level_id=? WHERE id=?");
-            if ($stmt === false) {
-                $error = '数据库操作失败：' . mysqli_error($conn);
-            } else {
-                mysqli_stmt_bind_param($stmt, 'sssssssddiii', $name, $relative_path, $method, $content_type, $params_json, $code_json, $description, $status, $sponsor_min_amount, $sponsor_level_mode, $sponsor_level_id, $id);
-                $success = mysqli_stmt_execute($stmt);
-                $msg = '接口编辑成功';
-            }
-        } else {
-            // 添加模式
-            $stmt = mysqli_prepare($conn, "INSERT INTO api_list (name, url, method, content_type, params, return_code, description, status, sponsor_min_amount, sponsor_level_mode, sponsor_level_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            if ($stmt === false) {
-                $error = '数据库操作失败：' . mysqli_error($conn);
-            } else {
-                mysqli_stmt_bind_param($stmt, 'sssssssddii', $name, $relative_path, $method, $content_type, $params_json, $code_json, $description, $status, $sponsor_min_amount, $sponsor_level_mode, $sponsor_level_id);
-                $success = mysqli_stmt_execute($stmt);
-                $msg = '接口添加成功';
-            }
-        }
+    if ($is_edit) {
+        // 编辑模式
+        $stmt = mysqli_prepare($conn, "UPDATE api_list SET name=?, url=?, method=?, content_type=?, params=?, return_code=?, description=?, status=?, sponsor_min_amount=?,sponsor_level_mode=?,sponsor_level_id=? WHERE id=?");
+        mysqli_stmt_bind_param($stmt, 'sssssssddiii', $name, $relative_path, $method, $content_type, $params_json, $code_json, $description, $status, $sponsor_min_amount, $sponsor_level_mode, $sponsor_level_id, $id);
+        $success = mysqli_stmt_execute($stmt);
+        $msg = '接口编辑成功';
+    } else {
+        // 添加模式
+        $stmt = mysqli_prepare($conn, "INSERT INTO api_list (name, url, method, content_type, params, return_code, description, status, sponsor_min_amount, sponsor_level_mode, sponsor_level_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        mysqli_stmt_bind_param($stmt, 'sssssssddii', $name, $relative_path, $method, $content_type, $params_json, $code_json, $description, $status, $sponsor_min_amount, $sponsor_level_mode, $sponsor_level_id);
+        $success = mysqli_stmt_execute($stmt);
+        $msg = '接口添加成功';
     }
     
     if ($success) {
         $_SESSION['admin_success_msg'] = $msg;
         header('Location: api_manage.php');
         exit;
-    } elseif (!isset($error)) {
+    } else {
         $error = '操作失败：' . mysqli_error($conn);
     }
 }
 ?>
-<?php render_page: ?>
 <?php include 'header.php'; ?>
 
 <div class="max-w-7xl mx-auto space-y-6">
@@ -152,6 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php endif; ?>
 
     <form method="post" class="space-y-6">
+        <!-- 1. 基础信息卡片 -->
         <div class="glass-card rounded-2xl p-6">
             <h2 class="text-lg font-bold mb-6" style="color: var(--text-primary);">基础信息</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -214,6 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <span class="text-sm" style="color:var(--text-primary);">按赞助等级</span>
                         </label>
                     </div>
+                    <!-- 按等级选择 -->
                     <div id="sponsorLevelSelect" style="display:none;">
                         <label class="block text-sm font-medium mb-2" style="color:var(--text-primary);">所需赞助等级</label>
                         <select name="sponsor_level_id" id="sponsorLevelIdSelect" class="form-input">
@@ -239,6 +198,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         </div>
 
+        <!-- 2. 接口简介卡片（独立） -->
         <div class="glass-card rounded-2xl p-6">
             <h2 class="text-lg font-bold mb-6" style="color: var(--text-primary);">接口简介</h2>
             <div>
@@ -247,7 +207,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <p class="text-xs mt-2" style="color: var(--text-secondary);">清晰的简介有助于用户快速理解接口用途，建议控制在100字以内。</p>
             </div>
         </div>
-
+        
+        <!-- 3. 请求参数卡片（独立） -->
         <div class="glass-card rounded-2xl p-6">
             <div class="flex items-center justify-between mb-4">
                 <div>
@@ -341,6 +302,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         </div>
         
+        <!-- 4. 返回码说明卡片（独立） -->
         <div class="glass-card rounded-2xl p-6">
             <div class="flex items-center justify-between mb-4">
                 <div>
@@ -401,8 +363,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         </div>
         
+        <!-- 5. 提交按钮区域 -->
         <div class="flex items-center gap-4">
-            <button type="submit" id="submitBtn" class="btn btn-primary px-6 py-3">
+            <button type="submit" class="btn btn-primary px-6 py-3">
                 <i class="fas fa-save mr-2"></i> <?php echo $is_edit ? '保存修改' : '添加接口'; ?>
             </button>
             <a href="api_manage.php" class="btn btn-secondary px-6 py-3">
@@ -413,239 +376,123 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </div>
 
 <script>
-(function() {
-    try {
-        var g = window;
-        g.addEventListener('error', function(e) {
-            try {
-                if (console && console.warn) console.warn('[全局错误]', e && e.message, '@', e.filename || '', ':', e.lineno || '');
-            } catch(_) {}
-            return true; // 阻止默认错误处理
-        });
-        g.addEventListener('unhandledrejection', function(e) {
-            try { if (console && console.warn) console.warn('[未处理Promise拒绝]', e && e.reason); } catch(_) {}
-            if (e && e.preventDefault) e.preventDefault();
-        });
-    } catch(_) {}
-})();
+// 实时预览完整地址
+document.querySelector('input[name="relative_path"]').addEventListener('input', function() {
+    document.getElementById('preview-path').textContent = this.value;
+});
 
-(function() {
-    'use strict';
-
-    function $(id) { try { return document.getElementById(id); } catch(e) { return null; } }
-    function $$(sel) { try { return document.querySelector(sel); } catch(e) { return null; } }
-    function $$$(sel) { try { return document.querySelectorAll(sel); } catch(e) { return []; } }
-
-    // 关键：使用一个 Set 来防止重复提交和重复绑定
-    var formInitialized = false;
-
-    function initFormSubmit() {
-        if (formInitialized) return;
-        formInitialized = true;
-
-        var form = $$('form[method="post"]');
-        var submitBtn = $('submitBtn');
-        if (!form || !submitBtn) return;
-
-        var submitting = false;
-
-        // 关键：在 form 提交前先做校验，校验通过才进入 submitting 状态
-        // 否则若 PHP 端报错（goto render_page）按钮会卡死
-        form.addEventListener('submit', function(e) {
-            // 防止重复提交
-            if (submitting) {
-                try { e.preventDefault(); e.stopImmediatePropagation(); } catch(_) {}
-                return false;
-            }
-
-            // 标记提交中（即将进入原生 form 提交）
-            submitting = true;
-            submitBtn.disabled = true;
-            submitBtn.style.opacity = '0.7';
-            submitBtn.style.cursor = 'not-allowed';
-            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> 保存中...';
-
-            // 60秒超时保护（如果 PHP 报错 goto render_page 不跳转，按钮可能卡死）
-            var timeoutId = setTimeout(function() {
-                if (submitting) {
-                    submitting = false;
-                    submitBtn.disabled = false;
-                    submitBtn.style.opacity = '';
-                    submitBtn.style.cursor = '';
-                    submitBtn.innerHTML = '<i class="fas fa-exclamation-triangle mr-2"></i> 提交超时，请重试';
-                }
-            }, 60000);
-
-            // 表单提交成功后清除超时（实际上是页面会跳转）
-            window.addEventListener('beforeunload', function() {
-                try { clearTimeout(timeoutId); } catch(_) {}
-            });
-        });
-
-        // 重要：让用户在任何时候都可以重置按钮（双击按钮强制恢复）
-        // 这样即使 PHP 报错导致按钮卡死，用户也能通过双击恢复
-        try {
-            submitBtn.addEventListener('dblclick', function() {
-                if (submitting) {
-                    submitting = false;
-                    submitBtn.disabled = false;
-                    submitBtn.style.opacity = '';
-                    submitBtn.style.cursor = '';
-                    submitBtn.innerHTML = '<i class="fas fa-save mr-2"></i> 重新提交';
-                }
-            });
-        } catch(_) {}
-    });
-
-    function initPathPreview() {
-        var relativePathInput = $$('input[name="relative_path"]');
-        var previewPath = $('preview-path');
-        if (relativePathInput && previewPath) {
-            relativePathInput.addEventListener('input', function() {
-                try { previewPath.textContent = this.value || ''; } catch(_) {}
-            });
-        }
-    }
-
-    function toggleSponsorMode(mode) {
-        try {
-            var sponsorLevelSelect = $('sponsorLevelSelect');
-            var sponsorAmountField = $('sponsorAmountField');
-            var modeAmountLabel = $('modeAmountLabel');
-            var modeLevelLabel = $('modeLevelLabel');
-            if (sponsorLevelSelect) sponsorLevelSelect.style.display = mode === 1 ? '' : 'none';
-            if (sponsorAmountField) sponsorAmountField.style.display = mode === 0 ? '' : 'none';
-            if (modeAmountLabel) modeAmountLabel.style.borderColor = mode === 0 ? 'var(--primary)' : 'var(--border-color)';
-            if (modeLevelLabel) modeLevelLabel.style.borderColor = mode === 1 ? 'var(--primary)' : 'var(--border-color)';
-        } catch(e) { console.warn('toggleSponsorMode error:', e); }
-    }
-
-    function initSponsorStatus() {
-        var statusSelect = $('statusSelect');
-        if (!statusSelect) return;
-
-        statusSelect.addEventListener('change', function() {
-            try {
-                var modeField = $('sponsorModeField');
-                var amountField = $('sponsorAmountField');
-                if (this.value == '3') {
-                    if (modeField) modeField.style.display = '';
-                    var checkedRadio = $$('input[name="sponsor_level_mode"]:checked');
-                    var currentMode = checkedRadio ? (parseInt(checkedRadio.value) || 0) : 0;
-                    toggleSponsorMode(currentMode);
-                } else {
-                    if (modeField) modeField.style.display = 'none';
-                    if (amountField) amountField.style.display = 'none';
-                }
-            } catch(e) { console.warn('status change error:', e); }
-        });
-
-        // 初始化
-        try {
-            var checkedRadio = $$('input[name="sponsor_level_mode"]:checked');
-            var currentMode = checkedRadio ? (parseInt(checkedRadio.value) || 0) : 0;
-            toggleSponsorMode(currentMode);
-        } catch(_) {}
-    }
-
-    function initParamAddRemove() {
-        var addParamBtn = $('add-param');
-        if (addParamBtn) {
-            addParamBtn.addEventListener('click', function() {
-                try {
-                    var container = $('params-container');
-                    if (!container) return;
-                    var div = document.createElement('div');
-                    div.className = 'param-row rounded-xl p-4';
-                    div.style.cssText = 'background: var(--bg-secondary); border: 1px solid var(--border-color);';
-                    div.innerHTML = '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">'
-                        + '<div><label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">参数名</label><input type="text" name="param_name[]" placeholder="如：qq" class="form-input"></div>'
-                        + '<div><label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">类型</label><select name="param_type[]" class="form-input"><option value="string">string</option><option value="int">int</option><option value="float">float</option><option value="boolean">boolean</option></select></div>'
-                        + '<div><label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">是否必填</label><select name="param_required[]" class="form-input"><option value="1">必填</option><option value="0">可选</option></select></div>'
-                        + '<div><label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">参数说明</label><input type="text" name="param_desc[]" placeholder="如：用户QQ号" class="form-input"></div>'
-                        + '</div><div class="flex justify-end"><button type="button" class="remove-param btn btn-danger text-xs py-1 px-3"><i class="fas fa-trash-alt mr-1"></i>删除</button></div>';
-                    container.appendChild(div);
-                    var removeBtn = div.querySelector('.remove-param');
-                    if (removeBtn) {
-                        removeBtn.addEventListener('click', function() {
-                            try { div.remove(); } catch(_) {}
-                        });
-                    }
-                } catch(e) { console.error('add param error:', e); }
-            });
-        }
-
-        // 已有的删除按钮
-        try {
-            var removeParamBtns = $$$('.remove-param');
-            for (var i = 0; i < removeParamBtns.length; i++) {
-                (function(btn) {
-                    btn.addEventListener('click', function() {
-                        try {
-                            var row = btn.closest('.param-row');
-                            if (row) row.remove();
-                        } catch(_) {}
-                    });
-                })(removeParamBtns[i]);
-            }
-        } catch(e) { console.warn('remove-param 初始化失败:', e); }
-    }
-
-    function initCodeAddRemove() {
-        var addCodeBtn = $('add-code');
-        if (addCodeBtn) {
-            addCodeBtn.addEventListener('click', function() {
-                try {
-                    var container = $('code-container');
-                    if (!container) return;
-                    var div = document.createElement('div');
-                    div.className = 'code-row rounded-xl p-4';
-                    div.style.cssText = 'background: var(--bg-secondary); border: 1px solid var(--border-color);';
-                    div.innerHTML = '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">'
-                        + '<div><label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">返回码</label><input type="text" name="code_code[]" placeholder="如：200" class="form-input"></div>'
-                        + '<div class="sm:col-span-2"><label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">返回说明</label><input type="text" name="code_desc[]" placeholder="如：请求成功" class="form-input"></div>'
-                        + '</div><div class="flex justify-end"><button type="button" class="remove-code btn btn-danger text-xs py-1 px-3"><i class="fas fa-trash-alt mr-1"></i>删除</button></div>';
-                    container.appendChild(div);
-                    var removeBtn = div.querySelector('.remove-code');
-                    if (removeBtn) {
-                        removeBtn.addEventListener('click', function() {
-                            try { div.remove(); } catch(_) {}
-                        });
-                    }
-                } catch(e) { console.error('add code error:', e); }
-            });
-        }
-
-        // 已有的删除按钮
-        try {
-            var removeCodeBtns = $$$('.remove-code');
-            for (var i = 0; i < removeCodeBtns.length; i++) {
-                (function(btn) {
-                    btn.addEventListener('click', function() {
-                        try {
-                            var row = btn.closest('.code-row');
-                            if (row) row.remove();
-                        } catch(_) {}
-                    });
-                })(removeCodeBtns[i]);
-            }
-        } catch(e) { console.warn('remove-code 初始化失败:', e); }
-    }
-
-    function initAll() {
-        initFormSubmit();
-        initPathPreview();
-        initSponsorStatus();
-        initParamAddRemove();
-        initCodeAddRemove();
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initAll);
+// 状态切换时显示/隐藏赞助权限设置
+document.getElementById('statusSelect').addEventListener('change', function() {
+    const modeField = document.getElementById('sponsorModeField');
+    const amountField = document.getElementById('sponsorAmountField');
+    if (this.value == '3') {
+        modeField.style.display = '';
+        // 根据当前模式决定显示哪个
+        toggleSponsorMode(parseInt(document.querySelector('input[name="sponsor_level_mode"]:checked')?.value || 0));
     } else {
-        setTimeout(initAll, 50);
+        modeField.style.display = 'none';
+        amountField.style.display = 'none';
     }
-})();
+});
+
+function toggleSponsorMode(mode) {
+    document.getElementById('sponsorLevelSelect').style.display = mode === 1 ? '' : 'none';
+    document.getElementById('sponsorAmountField').style.display = mode === 0 ? '' : 'none';
+    // 高亮选中模式
+    document.getElementById('modeAmountLabel').style.borderColor = mode === 0 ? 'var(--primary)' : 'var(--border-color)';
+    document.getElementById('modeLevelLabel').style.borderColor = mode === 1 ? 'var(--primary)' : 'var(--border-color)';
+}
+// 页面加载时初始化
+toggleSponsorMode(parseInt(document.querySelector('input[name="sponsor_level_mode"]:checked')?.value || 0));
+
+// 添加参数
+document.getElementById('add-param').addEventListener('click', () => {
+    const container = document.getElementById('params-container');
+    const count = container.querySelectorAll('.param-row').length + 1;
+    const div = document.createElement('div');
+    div.className = 'param-row rounded-xl p-4';
+    div.style.cssText = 'background: var(--bg-secondary); border: 1px solid var(--border-color);';
+    div.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+            <div>
+                <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">参数名</label>
+                <input type="text" name="param_name[]" placeholder="如：qq" class="form-input">
+            </div>
+            <div>
+                <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">类型</label>
+                <select name="param_type[]" class="form-input">
+                    <option value="string">string</option>
+                    <option value="int">int</option>
+                    <option value="float">float</option>
+                    <option value="boolean">boolean</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">是否必填</label>
+                <select name="param_required[]" class="form-input">
+                    <option value="1">必填</option>
+                    <option value="0">可选</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">参数说明</label>
+                <input type="text" name="param_desc[]" placeholder="如：用户QQ号" class="form-input">
+            </div>
+        </div>
+        <div class="flex justify-end">
+            <button type="button" class="remove-param btn btn-danger text-xs py-1 px-3">
+                <i class="fas fa-trash-alt mr-1"></i>删除
+            </button>
+        </div>
+    `;
+    container.appendChild(div);
+    div.querySelector('.remove-param').addEventListener('click', () => {
+        div.remove();
+    });
+});
+
+// 删除参数
+document.querySelectorAll('.remove-param').forEach(btn => {
+    btn.addEventListener('click', () => {
+        btn.closest('.param-row').remove();
+    });
+});
+
+// 添加返回码
+document.getElementById('add-code').addEventListener('click', () => {
+    const container = document.getElementById('code-container');
+    const div = document.createElement('div');
+    div.className = 'code-row rounded-xl p-4';
+    div.style.cssText = 'background: var(--bg-secondary); border: 1px solid var(--border-color);';
+    div.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+            <div>
+                <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">返回码</label>
+                <input type="text" name="code_code[]" placeholder="如：200" class="form-input">
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">返回说明</label>
+                <input type="text" name="code_desc[]" placeholder="如：请求成功" class="form-input">
+            </div>
+        </div>
+        <div class="flex justify-end">
+            <button type="button" class="remove-code btn btn-danger text-xs py-1 px-3">
+                <i class="fas fa-trash-alt mr-1"></i>删除
+            </button>
+        </div>
+    `;
+    container.appendChild(div);
+    div.querySelector('.remove-code').addEventListener('click', () => {
+        div.remove();
+    });
+});
+
+// 删除返回码
+document.querySelectorAll('.remove-code').forEach(btn => {
+    btn.addEventListener('click', () => {
+        btn.closest('.code-row').remove();
+    });
+});
 </script>
 
 <?php include 'footer.php'; ?>

@@ -20,12 +20,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = '新密码长度不能少于6位';
         $messageType = 'danger';
     } else {
+        // 验证旧密码
         $stmt = mysqli_prepare($conn, "SELECT password FROM admin WHERE id = 1");
         mysqli_stmt_execute($stmt);
         $result = mysqli_stmt_get_result($stmt);
         $admin = mysqli_fetch_assoc($result);
         
         if ($admin && password_verify($old_password, $admin['password'])) {
+            // 更新密码
             $hashed_password = password_hash($new_password, PASSWORD_DEFAULT);
             $update_stmt = mysqli_prepare($conn, "UPDATE admin SET password = ? WHERE id = 1");
             mysqli_stmt_bind_param($update_stmt, "s", $hashed_password);

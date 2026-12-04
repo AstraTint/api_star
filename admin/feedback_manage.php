@@ -14,6 +14,7 @@ $result = mysqli_query($conn, $list_sql);
 
 $feedback_list = [];
 while ($row = mysqli_fetch_assoc($result)) {
+    // 获取该反馈的所有回复记录
     $reply_stmt = mysqli_prepare($conn, "SELECT * FROM feedback_reply WHERE feedback_id = ? ORDER BY reply_time ASC");
     mysqli_stmt_bind_param($reply_stmt, "i", $row['id']);
     mysqli_stmt_execute($reply_stmt);
@@ -105,6 +106,7 @@ while ($row = mysqli_fetch_assoc($count_result)) {
         </div>
     </div>
 
+    <!-- 筛选记录 -->
     <div class="glass-card rounded-2xl p-4 sm:p-6">
         <div class="flex items-center gap-2 mb-4">
             <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: var(--primary-light);">
@@ -211,19 +213,21 @@ while ($row = mysqli_fetch_assoc($count_result)) {
                                 </span>
                                 <?php endif; ?>
                             </div>
+                            <!-- 原始反馈内容 -->
                             <div class="rounded-lg p-3 sm:p-4 mb-3" style="background: var(--bg-secondary);">
                                 <div class="flex items-center gap-2 mb-2">
-                                    <span class="text-xs font-medium" style="color: #3b82f6;"><i class="fas fa-user mr-1"></i>用户</span>
+                                    <span class="text-xs font-medium" style="color: #6366f1;"><i class="fas fa-user mr-1"></i>用户</span>
                                 </div>
                                 <p class="text-sm sm:text-base whitespace-pre-wrap" style="color: var(--text-primary);"><?php echo htmlspecialchars($item['content']); ?></p>
                             </div>
+                            <!-- 对话记录列表 -->
                             <?php if (!empty($item['replies'])): ?>
                             <div class="space-y-2 mb-3">
                                 <?php foreach ($item['replies'] as $reply): 
                                     $is_admin = $reply['type'] == 1;
-                                    $bg_color = $is_admin ? 'var(--primary-light)' : 'rgba(59,130,246,0.06)';
-                                    $border_color = $is_admin ? 'var(--primary)' : '#3b82f6';
-                                    $label_color = $is_admin ? 'var(--primary)' : '#3b82f6';
+                                    $bg_color = $is_admin ? 'var(--primary-light)' : 'rgba(99,102,241,0.06)';
+                                    $border_color = $is_admin ? 'var(--primary)' : '#6366f1';
+                                    $label_color = $is_admin ? 'var(--primary)' : '#6366f1';
                                     $label_text = $is_admin ? '管理员' : '用户追加';
                                 ?>
                                 <div class="rounded-lg p-3 sm:p-4" style="background: <?php echo $bg_color; ?>; border-left: 4px solid <?php echo $border_color; ?>;">
@@ -238,6 +242,7 @@ while ($row = mysqli_fetch_assoc($count_result)) {
                                 <?php endforeach; ?>
                             </div>
                             <?php endif; ?>
+                            <!-- 旧版兼容：如果 feedback 表有 reply 但 feedback_reply 没有记录 -->
                             <?php if (!empty($item['reply']) && empty($item['replies'])): ?>
                             <div class="rounded-lg p-3 sm:p-4 mb-3" style="background: var(--primary-light); border-left: 4px solid var(--primary);">
                                 <div class="flex flex-wrap items-center gap-2 mb-2">
@@ -252,6 +257,7 @@ while ($row = mysqli_fetch_assoc($count_result)) {
                             </div>
                             <?php endif; ?>
                         </div>
+                        <!-- 操作按钮 -->
                         <div class="flex flex-row lg:flex-col gap-2 shrink-0">
                             <?php if ($item['status'] == 0 || $item['status'] == 1): ?>
                             <button onclick="openReplyModal(<?php echo $item['id']; ?>)" class="btn btn-primary text-xs sm:text-sm py-1.5 px-2 sm:px-3 flex-1 lg:flex-none">
@@ -308,6 +314,7 @@ while ($row = mysqli_fetch_assoc($count_result)) {
 </div>
 
 <script>
+// 统一筛选功能（关键词 + 状态）
 let currentFilterStatus = -1;
 
 function filterFeedbackAll() {
@@ -328,6 +335,7 @@ function filterFeedbackAll() {
         }
     });
 
+    // 更新筛选结果提示
     const isFiltering = keyword !== '' || currentFilterStatus !== -1;
     const resultEl = document.getElementById('filterResult');
     const countEl = document.getElementById('filterCount');
@@ -338,6 +346,7 @@ function filterFeedbackAll() {
         resultEl.classList.add('hidden');
     }
 
+    // 同步原有的状态筛选按钮样式
     syncFilterButtons(currentFilterStatus);
 }
 
@@ -394,6 +403,7 @@ function showMessage(message, type = 'success') {
         </div>
     `;
     
+    // 3秒后自动隐藏
     setTimeout(() => {
         messageContainer.innerHTML = '';
     }, 3000);
@@ -455,6 +465,7 @@ function deleteFeedback(id) {
     });
 }
 
+// 回复表单提交
 document.getElementById('reply-form').addEventListener('submit', function(e) {
     e.preventDefault();
     

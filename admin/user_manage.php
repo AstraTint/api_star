@@ -1,5 +1,10 @@
 <?php
-// 用户管理页面：用户列表、封禁/解封、删除、添加赞助
+/**
+ * 用户管理页面
+ * 功能：用户列表、封禁/解封、删除、添加赞助
+ */
+
+// 记录错误到日志文件
 ini_set('log_errors', 1);
 ini_set('error_log', __DIR__ . '/user_manage_error.log');
 
@@ -8,12 +13,14 @@ checkLogin();
 $admin_success_msg = $_SESSION['admin_success_msg'] ?? '';
 if (isset($_SESSION['admin_success_msg'])) unset($_SESSION['admin_success_msg']);
 
+// ========== 处理POST请求 ==========
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['user_id'])) {
     $user_id = intval($_POST['user_id']);
     $action = $_POST['action'];
     
     switch ($action) {
         case 'ban':
+            // 封禁用户
             $stmt = mysqli_prepare($conn, "UPDATE user SET status = 0 WHERE id = ?");
             mysqli_stmt_bind_param($stmt, "i", $user_id);
             mysqli_stmt_execute($stmt);
@@ -30,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['use
             exit;
             
         case 'unban':
+            // 解封用户
             $stmt = mysqli_prepare($conn, "UPDATE user SET status = 1 WHERE id = ?");
             mysqli_stmt_bind_param($stmt, "i", $user_id);
             mysqli_stmt_execute($stmt);
@@ -46,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['use
             exit;
             
         case 'delete':
+            // 删除用户
             $stmt = mysqli_prepare($conn, "DELETE FROM user WHERE id = ?");
             mysqli_stmt_bind_param($stmt, "i", $user_id);
             mysqli_stmt_execute($stmt);
@@ -56,6 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['use
             exit;
             
         case 'sponsor':
+            // 添加赞助
             $sponsor_amount = isset($_POST['sponsor_amount']) ? floatval($_POST['sponsor_amount']) : 0;
             $sponsor_time = isset($_POST['sponsor_time']) ? trim($_POST['sponsor_time']) : '';
             
@@ -70,6 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['use
             mysqli_stmt_execute($stmt);
             mysqli_stmt_close($stmt);
             
+            // 获取用户信息用于sponsor表记录
             $stmt2 = mysqli_prepare($conn, "SELECT qq, nickname FROM user WHERE id = ?");
             mysqli_stmt_bind_param($stmt2, "i", $user_id);
             mysqli_stmt_execute($stmt2);
@@ -103,24 +114,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['use
     }
 }
 
-// 用户列表全量加载，由前端筛选
+// ========== 获取用户列表（全量加载，前端筛选） ==========
 $keyword = '';
 $users = array();
 $sponsor_count = 0;
 
+// 检查数据库连接
 $db_ok = (!defined('DB_CONNECT_ERROR') || !DB_CONNECT_ERROR) && $conn;
 
 if ($db_ok) {
+    // 查询总数
     $count_result = mysqli_query($conn, "SELECT COUNT(*) as total FROM user");
     if ($count_result && ($row = mysqli_fetch_assoc($count_result))) {
         $total = intval($row['total']);
     }
     
+    // 赞助用户统计
     $sponsor_result = mysqli_query($conn, "SELECT COUNT(*) as cnt FROM user WHERE is_sponsor = 1");
     if ($sponsor_result && ($row = mysqli_fetch_assoc($sponsor_result))) {
         $sponsor_count = intval($row['cnt']);
     }
     
+    // 查询全部用户列表
     $result = mysqli_query($conn, "SELECT * FROM user ORDER BY id DESC");
     if ($result) {
         while ($row = mysqli_fetch_assoc($result)) {
@@ -133,6 +148,7 @@ include 'header.php';
 ?>
 
 <div class="max-w-7xl mx-auto space-y-6">
+    <!-- 页面标题 -->
     <div class="glass-card rounded-2xl p-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div class="flex items-center gap-4">
@@ -147,6 +163,7 @@ include 'header.php';
         </div>
     </div>
 
+    <!-- 统计卡片 -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div class="glass-card rounded-2xl p-5 glass-card-hover">
             <div class="flex items-center gap-4">
@@ -172,6 +189,7 @@ include 'header.php';
         </div>
     </div>
 
+    <!-- 消息提示 -->
     <?php if (!empty($admin_success_msg)): ?>
     <div id="admin_success_toast" class="fixed top-4 right-4 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg" style="background: rgba(16,185,129,0.95); backdrop-filter: blur(8px); animation: slideInRight 0.3s ease-out;">
         <i class="fas fa-check-circle text-white"></i>
@@ -199,6 +217,7 @@ include 'header.php';
     </div>
     <?php endif; ?>
 
+    <!-- 筛选记录 -->
     <div class="glass-card rounded-2xl p-4 sm:p-6">
         <div class="flex items-center gap-2 mb-4">
             <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: var(--primary-light);">
@@ -223,6 +242,7 @@ include 'header.php';
         <p id="userFilterResult" class="mt-3 text-xs hidden" style="color: var(--text-secondary);">找到 <span id="userFilterCount" class="font-medium" style="color: var(--primary);">0</span> 条记录</p>
     </div>
 
+    <!-- 用户表格 -->
     <div class="glass-card rounded-2xl overflow-hidden">
         <?php if (empty($users)): ?>
             <div class="p-12 text-center">
@@ -232,6 +252,7 @@ include 'header.php';
                 <p style="color: var(--text-secondary);">暂无注册用户</p>
             </div>
         <?php else: ?>
+            <!-- 桌面端表格 -->
             <div class="hidden md:block overflow-x-auto">
                 <table class="data-table">
                     <thead>
@@ -319,7 +340,7 @@ include 'header.php';
                                     <form method="post" class="inline">
                                         <input type="hidden" name="user_id" value="<?php echo $user['id']; ?>">
                                         <input type="hidden" name="action" value="delete">
-                                        <button type="submit" onclick="return confirm('确定要删除该用户吗？此操作不可恢复！')" class="btn btn-danger text-xs py-1.5 px-3" style="background: #2563eb;">
+                                        <button type="submit" onclick="return confirm('确定要删除该用户吗？此操作不可恢复！')" class="btn btn-danger text-xs py-1.5 px-3" style="background: #7c3aed;">
                                             <i class="fas fa-trash-alt mr-1"></i>删除
                                         </button>
                                     </form>
@@ -331,6 +352,7 @@ include 'header.php';
                 </table>
             </div>
 
+            <!-- 移动端卡片 -->
             <div class="md:hidden divide-y" style="border-color: var(--border-color);">
                 <?php foreach ($users as $user): ?>
                 <div class="p-4 user-item" data-keyword="<?php echo mb_strtolower(xssFilter($user['nickname']) . ' ' . xssFilter($user['qq']) . ' ' . xssFilter($user['email'] ?: '')); ?>">
@@ -395,7 +417,7 @@ include 'header.php';
                         <form method="post" class="inline">
                             <input type="hidden" name="user_id" value="<?php echo $user['id']; ?>">
                             <input type="hidden" name="action" value="delete">
-                            <button type="submit" onclick="return confirm('确定要删除该用户吗？此操作不可恢复！')" class="btn btn-danger text-xs py-1.5 px-3" style="background: #2563eb;">
+                            <button type="submit" onclick="return confirm('确定要删除该用户吗？此操作不可恢复！')" class="btn btn-danger text-xs py-1.5 px-3" style="background: #7c3aed;">
                                 <i class="fas fa-trash-alt mr-1"></i>删除
                             </button>
                         </form>
@@ -408,6 +430,7 @@ include 'header.php';
     </div>
 </div>
 
+<!-- 添加赞助弹窗 -->
 <div id="sponsorModal" class="fixed inset-0 bg-black/40 z-50 hidden flex items-center justify-center">
     <div class="glass-card rounded-2xl w-full max-w-lg p-6 mx-4">
         <div class="flex justify-between items-center mb-4">

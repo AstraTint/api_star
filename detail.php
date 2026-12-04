@@ -1,25 +1,31 @@
 <?php
+// 开启错误提示，方便排查问题
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 
+// 引入核心函数文件
 require_once 'function.php';
 require_once 'config.php';
 
+// 获取API ID，校验合法性
 $api_id = intval($_GET['id'] ?? 0);
 if ($api_id <= 0) {
     header('Location: document/null.php');
     exit;
 }
 
+// 获取API详情
 $api_info = getApiInfo($api_id);
 if (!$api_info) {
+    // 接口不存在
     header('Location: document/null.php');
     exit;
 }
 
 $status = $api_info['status'] ?? 0;
 
+// 获取调用统计
 $stats = getApiStats($api_id);
 
 $params = json_decode($api_info['params'], true) ?: [];
@@ -34,6 +40,7 @@ if($status === 2 || $status === 3){
     ];
 }
 
+// 拼接完整的接口URL
 $full_url = 'https://' . $_SERVER['HTTP_HOST'] . '/API/' . $api_info['url'];
 
 switch ($api_info['method']) {
@@ -89,81 +96,98 @@ $kotlin_ex = $has_params
 if ($method == 'GET') {
     $url_with_params = $full_url . (strpos($full_url, '?') === false ? '?' : '&') . $query_string_example;
     if (!$has_params) {
-        $url_with_params = $full_url;
+        $url_with_params = $full_url; // 无参数时直接使用原URL
     }
 
+    // cURL
     $curl_ex = $has_params ? "curl -X GET \"" . $url_with_params . "\"" : "curl -X GET \"" . $full_url . "\"";
     
+    // Python
     $python_dict = implode(",\n    ", array_map(function($name) { 
         return "'" . $name . "': 'your_" . $name . "'"; 
     }, $param_names));
     $python_ex = $has_params ? "import requests\n\nurl = \"" . $full_url . "\"\nparams = {\n    " . $python_dict . "\n}\nresponse = requests.get(url, params=params)\nprint(response.text)" : "import requests\n\nurl = \"" . $full_url . "\"\nresponse = requests.get(url)\nprint(response.text)";
     
+    // PHP
     $php_dict = implode(",\n    ", array_map(function($name) { 
         return "'" . $name . "' => 'your_" . $name . "'"; 
     }, $param_names));
     $php_ex = $has_params ? "<?php\n\$url = \"" . $full_url . "\";\n\$params = [\n    " . $php_dict . "\n];\n\$full_url = \$url . (strpos(\$url, '?') === false ? '?' : '&') . http_build_query(\$params);\n\$result = file_get_contents(\$full_url);\necho \$result;\n?>" : "<?php\n\$url = \"" . $full_url . "\";\n\$result = file_get_contents(\$url);\necho \$result;\n?>";
     
+    // JavaScript
     $js_append = implode("\n", array_map(function($name) { 
         return "url.searchParams.append('" . $name . "', 'your_" . $name . "');"; 
     }, $param_names));
     $js_ex = $has_params ? "// 使用 fetch 发送GET请求\nconst url = new URL('" . $full_url . "');\n" . $js_append . "\n\nfetch(url)\n  .then(res => res.json())\n  .then(data => console.log(data))\n  .catch(err => console.error('请求失败：', err));" : "// 使用 fetch 发送GET请求\nconst url = '" . $full_url . "';\n\nfetch(url)\n  .then(res => res.json())\n  .then(data => console.log(data))\n  .catch(err => console.error('请求失败：', err));";
 
+    // Java
     $java_params = implode("\n        ", array_map(function($name) { 
         return "request.addParameter(\"" . $name . "\", \"your_" . $name . "\");"; 
     }, $param_names));
     $java_ex = "import java.net.URI;\nimport java.net.http.HttpClient;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpResponse;\n\npublic class ApiRequest {\n    public static void main(String[] args) throws Exception {\n        HttpClient client = HttpClient.newHttpClient();\n        String url = \"" . $full_url . "\";\n        \n        " . ($has_params ? "// 拼接请求参数\n        url += \"?\" + \"" . $query_string_example . "\";" : "") . "\n        \n        HttpRequest request = HttpRequest.newBuilder()\n                .uri(URI.create(url))\n                .GET()\n                .build();\n\n        client.sendAsync(request, HttpResponse.BodyHandlers.ofString())\n                .thenApply(HttpResponse::body)\n                .thenAccept(System.out::println)\n                .join();\n    }\n}";
 
-    $go_params = implode("\n\t", array_map(function($name) {
+    // Go
+    $go_params = implode("\n\t", array_map(function($name) { 
         return "q.Set(\"" . $name . "\", \"your_" . $name . "\");"; 
     }, $param_names));
     $go_ex = "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n\t\"net/url\"\n\t\"io/ioutil\"\n)\n\nfunc main() {\n\tbaseUrl := \"" . $full_url . "\"\n\tparsedUrl, _ := url.Parse(baseUrl)\n\t\n\tq := parsedUrl.Query()\n\t" . $go_params . "\n\tparsedUrl.RawQuery = q.Encode()\n\t\n\tresp, err := http.Get(parsedUrl.String())\n\tif err != nil {\n\t\tfmt.Println(\"请求失败：\", err)\n\t\treturn\n\t}\n\tdefer resp.Body.Close()\n\t\n\tbody, _ := ioutil.ReadAll(resp.Body)\n\tfmt.Println(string(body))\n}";
 
+    // C#
     $csharp_params = implode("\n            ", array_map(function($name) { 
         return "queryParams.Add(\"" . $name . "\", \"your_" . $name . "\");"; 
     }, $param_names));
     $csharp_ex = "using System;\nusing System.Net.Http;\nusing System.Collections.Generic;\nusing System.Threading.Tasks;\n\nclass Program\n{\n    static async Task Main()\n    {\n        using var client = new HttpClient();\n        var url = new Uri(\"" . $full_url . "\");\n        \n        " . ($has_params ? "var queryParams = new Dictionary<string, string>();\n            " . $csharp_params . "\n            var uriBuilder = new UriBuilder(url);\n            uriBuilder.Query = new FormUrlEncodedContent(queryParams).ReadAsStringAsync().Result;\n            url = uriBuilder.Uri;" : "") . "\n        \n        var response = await client.GetAsync(url);\n        var result = await response.Content.ReadAsStringAsync();\n        Console.WriteLine(result);\n    }\n}";
 
+    // Shell
     $shell_ex = $has_params ? "# 使用curl发送GET请求\ncurl -X GET \"" . $url_with_params . "\"" : "# 使用curl发送GET请求\ncurl -X GET \"" . $full_url . "\"";
     
+    // 词库
     $dic = $has_params ? "# Secluded/QRspeed/ClousX6\nA:\$访问 ".$url_with_params."\$" : "# Secluded/QRspeed/ClousX6\nA:\$访问 ".$full_url."\$";
 
 } else {
+    // POST、PUT、DELETE等：参数放在请求体中
     $data_items = array_map(function($name) { 
         return "'" . $name . "': 'your_" . $name . "'"; 
     }, $param_names);
     $data_str = implode(", ", $data_items);
     
+    // cURL
     $curl_ex = $has_params ? "curl -X " . $method . " \"" . $full_url . "\" \\\n     -H \"Content-Type: application/x-www-form-urlencoded\" \\\n     -d \"" . $query_string_example . "\"" : "curl -X " . $method . " \"" . $full_url . "\"";
     
+    // Python
     $python_dict = implode(",\n    ", $data_items);
     $python_ex = $has_params ? "import requests\n\nurl = \"" . $full_url . "\"\ndata = {\n    " . $python_dict . "\n}\nresponse = requests." . strtolower($method) . "(url, data=data)\nprint(response.text)" : "import requests\n\nurl = \"" . $full_url . "\"\nresponse = requests." . strtolower($method) . "(url)\nprint(response.text)";
     
+    // PHP
     $php_dict = implode(",\n    ", array_map(function($name) { 
         return "'" . $name . "' => 'your_" . $name . "'"; 
     }, $param_names));
     $php_ex = $has_params ? "<?php\n\$url = \"" . $full_url . "\";\n\$data = [\n    " . $php_dict . "\n];\n\$options = [\n    'http' => [\n        'method' => '" . $method . "',\n        'header' => 'Content-type: application/x-www-form-urlencoded',\n        'content' => http_build_query(\$data)\n    ]\n];\n\$context = stream_context_create(\$options);\n\$result = file_get_contents(\$url, false, \$context);\necho \$result;\n?>" : "<?php\n\$url = \"" . $full_url . "\";\n\$options = [\n    'http' => [\n        'method' => '" . $method . "'\n    ]\n];\n\$context = stream_context_create(\$options);\n\$result = file_get_contents(\$url, false, \$context);\necho \$result;\n?>";
     
+    // JavaScript
     $js_dict = implode(",\n    ", $data_items);
     $js_ex = $has_params ? "// 使用fetch发送" . $method . "请求\nconst url = '" . $full_url . "';\nconst data = new URLSearchParams({\n    " . $js_dict . "\n});\n\nfetch(url, {\n    method: '" . $method . "',\n    headers: {\n        'Content-Type': 'application/x-www-form-urlencoded',\n    },\n    body: data\n})\n  .then(res => res.json())\n  .then(data => console.log(data))\n  .catch(err => console.error('请求失败：', err));" : "// 使用fetch发送" . $method . "请求\nconst url = '" . $full_url . "';\n\nfetch(url, {\n    method: '" . $method . "',\n})\n  .then(res => res.json())\n  .then(data => console.log(data))\n  .catch(err => console.error('请求失败：', err));";
 
+    // Java
     $java_body = $has_params ? "String body = \"" . $query_string_example . "\";" : "String body = \"\";";
     $java_ex = "import java.net.URI;\nimport java.net.http.HttpClient;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpResponse;\n\npublic class ApiRequest {\n    public static void main(String[] args) throws Exception {\n        HttpClient client = HttpClient.newHttpClient();\n        String url = \"" . $full_url . "\";\n        " . $java_body . "\n        \n        HttpRequest request = HttpRequest.newBuilder()\n                .uri(URI.create(url))\n                .method(\"" . $method . "\", HttpRequest.BodyPublishers.ofString(body))\n                .header(\"Content-Type\", \"application/x-www-form-urlencoded\")\n                .build();\n\n        client.sendAsync(request, HttpResponse.BodyHandlers.ofString())\n                .thenApply(HttpResponse::body)\n                .thenAccept(System.out::println)\n                .join();\n    }\n}";
 
+    // Go
     $go_body = $has_params ? "body := strings.NewReader(\"" . $query_string_example . "\")" : "body := http.NoBody";
     $go_ex = "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n\t\"strings\"\n\t\"io/ioutil\"\n)\n\nfunc main() {\n\turl := \"" . $full_url . "\"\n\t" . $go_body . "\n\t\n\treq, err := http.NewRequest(\"" . $method . "\", url, body)\n\tif err != nil {\n\t\tfmt.Println(\"创建请求失败：\", err)\n\t\treturn\n\t}\n\treq.Header.Set(\"Content-Type\", \"application/x-www-form-urlencoded\")\n\t\n\tclient := &http.Client{}\n\tresp, err := client.Do(req)\n\tif err != nil {\n\t\tfmt.Println(\"请求失败：\", err)\n\t\treturn\n\t}\n\tdefer resp.Body.Close()\n\t\n\tbody, _ := ioutil.ReadAll(resp.Body)\n\tfmt.Println(string(body))\n}";
 
+    // C#
     $csharp_content = $has_params ? "var content = new FormUrlEncodedContent(new Dictionary<string, string>\n            {\n                " . implode(",\n                ", array_map(function($name) { return "{\"" . $name . "\", \"your_" . $name . "\"}"; }, $param_names)) . "\n            });" : "var content = new StringContent(\"\");";
     $csharp_ex = "using System;\nusing System.Net.Http;\nusing System.Collections.Generic;\nusing System.Threading.Tasks;\n\nclass Program\n{\n    static async Task Main()\n    {\n        using var client = new HttpClient();\n        var url = \"" . $full_url . "\";\n        " . $csharp_content . "\n        \n        var response = await client.SendAsync(new HttpRequestMessage\n        {\n            Method = new HttpMethod(\"" . $method . "\"),\n            RequestUri = new Uri(url),\n            Content = content\n        });\n        \n        var result = await response.Content.ReadAsStringAsync();\n        Console.WriteLine(result);\n    }\n}";
 
+    // Shell
     $shell_ex = $has_params ? "# 使用curl发送" . $method . "请求\ncurl -X " . $method . " \"" . $full_url . "\" \\\n  -H \"Content-Type: application/x-www-form-urlencoded\" \\\n  -d \"" . $query_string_example . "\"" : "# 使用curl发送" . $method . "请求\ncurl -X " . $method . " \"" . $full_url . "\"";
+    // 词库
     $dic = $has_params ? "# Secluded/QRspeed/ClousX6\nA:\$访问 ".$method." ".$url_with_params."\$" : "# Secluded/QRspeed/ClousX6\nA:\$访问 ".$method." ".$full_url."\$";
 }
 
+// API Key 配置说明代码
 $apikey_doc_ex = "=== API Key 使用说明 ===\n\n1. 在本站注册账号并登录\n2. 进入用户中心 → API密钥 → 申请API Key\n3. 管理员审核通过后获得 apikey\n4. 调用接口时在URL参数中添加 apikey 参数\n\n示例：\n{$full_url}&apikey=你的apikey\n\n注意事项：\n- 请勿将 apikey 泄露给他人\n- 如发现 apikey 泄露，请及时在用户中心申请删除\n- 每个 apikey 有调用频率限制，请合理使用";
-
-$doc_content = '';
-$has_doc = false;
 
 ?>
 <!DOCTYPE html>
@@ -172,43 +196,22 @@ $has_doc = false;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($api_info['name']); ?> - <?php echo htmlspecialchars($config['site_name']); ?></title>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
-    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-    <style>
-        body{margin:0;background:#f9fafb;font-family:system-ui,-apple-system,sans-serif;color:#1f2937}
-        .page-skeleton{min-height:100vh}
-        .code-card { min-width: 0; }
-        .code-card pre { max-width: 100%; overflow-x: auto; }
-        .code-card code { white-space: pre; word-break: normal; }
-        .code-card pre::-webkit-scrollbar { height: 6px; }
-        .code-card pre::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
-        .code-card pre::-webkit-scrollbar-track { background: #1f2937; }
-    </style>
-    <script src="https://cdn.jsdelivr.net/npm/tailwindcss-cdn@3.4.10/tailwindcss.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css"></noscript>
-    <script>
-    (function(){
-        window.__loadHLJSLang = function(lang) {
-            if (window.hljs && !window.__hljsLangLoaded) {
-                window.__hljsLangLoaded = {};
-            }
-            if (window.__hljsLangLoaded && window.__hljsLangLoaded[lang]) return Promise.resolve();
-            return new Promise(function(resolve) {
-                var s = document.createElement('script');
-                s.src = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/' + lang + '.min.js';
-                s.onload = function() { try { window.__hljsLangLoaded[lang] = true; resolve(); } catch(_) { resolve(); } };
-                s.onerror = function() { resolve(); };
-                document.head.appendChild(s);
-            });
-        };
-    })();
-    </script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
+    <!-- 引入Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入Highlight.js核心库和样式 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <!-- 注册Highlight.js语言 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/php.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/java.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/go.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/cs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/shell.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/kotlin.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -243,47 +246,18 @@ $has_doc = false;
             }
         }
     </style>
-    <style>
-        .code-block-panel {
-            max-width: 100%;
-            overflow-x: auto;
-            white-space: pre;
-            word-break: normal;
-            margin: 0;
-        }
-        .code-block-panel code {
-            white-space: pre;
-            word-break: normal;
-        }
-        .code-block-panel::-webkit-scrollbar { height: 6px; }
-        .code-block-panel::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
-        .code-block-panel::-webkit-scrollbar-track { background: #1f2937; }
-
-        .code-tab {
-            background: #f3f4f6;
-            color: #4b5563;
-            border: 1px solid transparent;
-        }
-        .code-tab:hover {
-            background: #e5e7eb;
-            color: #1f2937;
-        }
-        .code-tab.active {
-            background: #eff6ff;
-            color: #2563eb;
-            border-color: #bfdbfe;
-        }
-    </style>
 </head>
 <body class="bg-gray-50 min-h-screen">
     <?php include 'header.php'; ?>
 
 <main class="container mx-auto max-w-6xl px-4 py-6">
+    <!-- 返回按钮 -->
     <a href="index.php" class="inline-flex items-center text-gray-500 hover:text-primary mb-4 sm:mb-6">
         <i class="fas fa-chevron-left mr-2 text-xs"></i> 返回接口列表
     </a>
 
     <?php if ($status === 0): ?>
+        <!-- 接口已下架 -->
         <div class="bg-danger/10 border border-danger/20 text-danger rounded-lg p-3 sm:p-4 mb-6 sm:mb-8">
             <div class="flex items-center gap-3">
                 <i class="fas fa-exclamation-circle text-lg sm:text-xl"></i>
@@ -299,6 +273,7 @@ $has_doc = false;
     </html>
     <?php exit; ?>
     <?php elseif ($status === 2): ?>
+        <!-- 需要apikey -->
         <div class="bg-warning/10 border border-warning/20 text-warning rounded-lg p-3 sm:p-4 mb-6 sm:mb-8">
             <div class="flex items-center gap-3">
                 <i class="fas fa-key text-lg sm:text-xl"></i>
@@ -310,6 +285,7 @@ $has_doc = false;
             </div>
         </div>
     <?php elseif ($status === 3): ?>
+        <!-- 赞助专属 -->
         <div class="bg-purple-50 border border-purple-200 text-purple-600 rounded-lg p-3 sm:p-4 mb-6 sm:mb-8">
             <div class="flex items-center gap-3">
                 <i class="fas fa-crown text-lg sm:text-xl"></i>
@@ -322,6 +298,7 @@ $has_doc = false;
         </div>
     <?php endif; ?>
 
+    <!-- 接口基础信息卡片 -->
     <div class="bg-white rounded-xl shadow-md p-4 sm:p-6 border border-gray-100 mb-6 sm:mb-8 card-hover">
         <div class="flex flex-wrap items-start justify-between gap-3 sm:gap-4 mb-3 sm:mb-4">
             <div>
@@ -335,6 +312,7 @@ $has_doc = false;
             </span>
         </div>
 
+        <!-- 统计信息 -->
         <div class="flex flex-wrap items-center gap-3 sm:gap-6 text-xs sm:text-sm text-gray-500 pt-3 sm:pt-4 border-t border-gray-100">
             <span class="flex items-center px-2 py-1 rounded-full bg-success/5 text-success">
                 <i class="fas fa-play-circle mr-1"></i> 总调用：<?php echo $stats['total']; ?>
@@ -348,6 +326,7 @@ $has_doc = false;
         </div>
     </div>
 
+    <!-- 接口地址 -->
     <div class="bg-white rounded-xl shadow-md p-4 sm:p-6 border border-gray-100 mb-6 sm:mb-8 card-hover">
         <h2 class="text-base sm:text-lg font-bold text-gray-800 mb-3 sm:mb-4 flex items-center">
             <i class="fas fa-link text-primary mr-2"></i>
@@ -364,6 +343,7 @@ $has_doc = false;
         </div>
     </div>
 
+    <!-- 请求参数 -->
     <div class="bg-white rounded-xl shadow-md p-4 sm:p-6 border border-gray-100 mb-6 sm:mb-8 card-hover">
         <h2 class="text-base sm:text-lg font-bold text-gray-800 mb-3 sm:mb-4 flex items-center">
             <i class="fas fa-params text-primary mr-2"></i>
@@ -374,6 +354,7 @@ $has_doc = false;
                 <p class="text-gray-500 text-sm">该接口暂无请求参数</p>
             </div>
         <?php else: ?>
+            <!-- 桌面端表格 -->
             <div class="hidden md:block overflow-x-auto">
                 <table class="w-full border-collapse rounded-lg overflow-hidden">
                     <thead class="bg-gradient-to-r from-primary/5 to-blue-50">
@@ -387,9 +368,10 @@ $has_doc = false;
                     <tbody>
                         <?php foreach ($params as $p): ?>
                         <?php 
+                            // 兼容表格显示
                             $name = is_array($p) ? ($p['name'] ?? '') : $p;
                             $type = is_array($p) ? ($p['type'] ?? 'string') : 'string';
-                            $required = is_array($p) ? ($p['required'] ?? 0) : 1;
+                            $required = is_array($p) ? ($p['required'] ?? 0) : 1; // 纯字符串默认视为必填
                             $desc = is_array($p) ? ($p['desc'] ?? '暂无说明') : '暂无说明';
                             if (empty($name)) continue;
                         ?>
@@ -410,12 +392,13 @@ $has_doc = false;
                 </table>
             </div>
             
+            <!-- 移动端卡片式布局 -->
             <div class="md:hidden space-y-3">
                 <?php foreach ($params as $p): ?>
                 <?php 
                     $name = is_array($p) ? ($p['name'] ?? '') : $p;
                     $type = is_array($p) ? ($p['type'] ?? 'string') : 'string';
-                    $required = is_array($p) ? ($p['required'] ?? 0) : 1;
+                    $required = is_array($p) ? ($p['required'] ?? 0) : 1; // 纯字符串默认视为必填
                     $desc = is_array($p) ? ($p['desc'] ?? '暂无说明') : '暂无说明';
                     if (empty($name)) continue;
                 ?>
@@ -438,6 +421,7 @@ $has_doc = false;
         <?php endif; ?>
     </div>
 
+    <!-- 返回码说明 -->
     <div class="bg-white rounded-xl shadow-md p-4 sm:p-6 border border-gray-100 mb-6 sm:mb-8 card-hover">
         <h2 class="text-base sm:text-lg font-bold text-gray-800 mb-3 sm:mb-4 flex items-center">
             <i class="fas fa-code text-primary mr-2"></i>
@@ -448,6 +432,7 @@ $has_doc = false;
                 <p class="text-gray-500 text-sm">暂无返回码说明</p>
             </div>
         <?php else: ?>
+            <!-- 桌面端表格 -->
             <div class="hidden md:block overflow-x-auto">
                 <table class="w-full border-collapse rounded-lg overflow-hidden">
                     <thead class="bg-gradient-to-r from-primary/5 to-blue-50">
@@ -471,6 +456,7 @@ $has_doc = false;
                 </table>
             </div>
             
+            <!-- 移动端卡片式布局 -->
             <div class="md:hidden space-y-3">
                 <?php foreach ($return_code as $code): ?>
                 <div class="border border-gray-100 rounded-lg p-3 hover:border-primary/30 hover:shadow-sm transition-all duration-300">
@@ -488,6 +474,7 @@ $has_doc = false;
         <?php endif; ?>
     </div>
 
+    <!-- 在线测试工具 -->
     <div class="bg-white rounded-2xl shadow-md p-4 sm:p-8 border border-gray-100 mb-6 sm:mb-8 card-hover">
         <div class="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
             <div class="w-10 sm:w-12 h-10 sm:h-12 bg-gradient-to-br from-primary/20 to-blue-200 rounded-xl flex items-center justify-center">
@@ -496,6 +483,7 @@ $has_doc = false;
             <h2 class="text-lg sm:text-xl font-bold text-gray-800">在线测试</h2>
         </div>
         
+        <!-- 参数输入区域 -->
         <div id="params-container" class="space-y-3 sm:space-y-4 mb-6 sm:mb-8">
             <?php if (!empty($param_names)): ?>
                 <?php foreach ($params as $p): ?>
@@ -539,6 +527,7 @@ $has_doc = false;
             <?php endif; ?>
         </div>
 
+        <!-- 操作按钮 -->
         <div class="flex flex-wrap items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
             <button id="send-request" class="flex-1 sm:flex-none px-6 sm:px-8 py-2 sm:py-3 btn-primary">
                 <i class="fas fa-paper-plane"></i>
@@ -550,6 +539,7 @@ $has_doc = false;
             </button>
         </div>
 
+        <!-- 请求结果 -->
         <div>
             <div class="flex items-center justify-between mb-3 sm:mb-4">
                 <h3 class="text-base sm:text-lg font-semibold text-gray-800 flex items-center gap-2">
@@ -564,451 +554,477 @@ $has_doc = false;
         </div>
     </div>
 
+    <!-- 多语言调用示例 -->
     <div class="bg-white rounded-xl shadow-md p-4 sm:p-6 border border-gray-100 card-hover">
-        <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-4 sm:mb-6">
-            <h2 class="text-base sm:text-lg font-bold text-gray-800 flex items-center">
-                <i class="fas fa-language text-primary mr-2"></i>
-                <span>多语言调用示例</span>
-            </h2>
-            <div class="text-xs sm:text-sm text-gray-500 flex items-center gap-1">
-                <i class="fas fa-info-circle text-primary"></i>
-                <span>共 <?php echo 10; ?> 种语言，点击标签切换</span>
+        <h2 class="text-base sm:text-lg font-bold text-gray-800 mb-4 sm:mb-6 flex items-center">
+            <i class="fas fa-language text-primary mr-2"></i>
+            <span>多语言调用示例</span>
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- cURL -->
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">cURL</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-curl">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-curl" class="language-shell text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($curl_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
             </div>
-        </div>
 
-        <div class="flex flex-wrap gap-1.5 sm:gap-2 mb-3 sm:mb-4 pb-3 border-b border-gray-100" id="codeTabs">
-            <button class="code-tab active px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all duration-200" data-target="example-curl">cURL</button>
-            <button class="code-tab px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all duration-200" data-target="example-python">Python</button>
-            <button class="code-tab px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all duration-200" data-target="example-php">PHP</button>
-            <button class="code-tab px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all duration-200" data-target="example-js">JavaScript</button>
-            <button class="code-tab px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all duration-200" data-target="example-java">Java</button>
-            <button class="code-tab px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all duration-200" data-target="example-go">Go</button>
-            <button class="code-tab px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all duration-200" data-target="example-csharp">C#</button>
-            <button class="code-tab px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all duration-200" data-target="example-shell">Shell</button>
-            <button class="code-tab px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all duration-200" data-target="example-kotlin">Kotlin</button>
-            <button class="code-tab px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all duration-200" data-target="example-text">词库</button>
-        </div>
-
-        <div class="code-card">
-            <div class="flex items-center justify-between mb-3">
-                <span id="codeTitle" class="font-mono text-sm font-semibold text-gray-700">cURL</span>
-                <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-curl">
-                    <i class="fas fa-copy mr-1"></i>复制
-                </button>
+            <!-- Python -->
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">Python</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-python">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-python" class="language-python text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($python_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
             </div>
-            <pre id="example-curl" class="code-block-panel language-shell text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($curl_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
-            <pre id="example-python" class="code-block-panel hidden language-python text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($python_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
-            <pre id="example-php" class="code-block-panel hidden language-php text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($php_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
-            <pre id="example-js" class="code-block-panel hidden language-javascript text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($js_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
-            <pre id="example-java" class="code-block-panel hidden language-java text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($java_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
-            <pre id="example-go" class="code-block-panel hidden language-go text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($go_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
-            <pre id="example-csharp" class="code-block-panel hidden language-cs text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($csharp_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
-            <pre id="example-shell" class="code-block-panel hidden language-shell text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($shell_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
-            <pre id="example-kotlin" class="code-block-panel hidden language-kotlin text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($kotlin_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
-            <pre id="example-text" class="code-block-panel hidden language-plaintext text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($dic, ENT_QUOTES, 'UTF-8'); ?></code></pre>
-        </div>
 
-        <div class="code-card mt-3 sm:mt-4">
-            <div class="flex items-center justify-between mb-3">
-                <span class="font-mono text-sm font-semibold text-gray-700">API Key 配置说明</span>
-                <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-apikey-doc">
-                    <i class="fas fa-copy mr-1"></i>复制
-                </button>
+            <!-- PHP -->
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">PHP</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-php">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-php" class="language-php text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($php_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
             </div>
-            <pre id="example-apikey-doc" class="language-plaintext text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($apikey_doc_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
+
+            <!-- JavaScript -->
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">JavaScript</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-js">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-js" class="language-javascript text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($js_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
+            </div>
+
+            <!-- Java -->
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">Java</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-java">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-java" class="language-java text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($java_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
+            </div>
+
+            <!-- Go -->
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">Go</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-go">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-go" class="language-go text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($go_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
+            </div>
+
+            <!-- C# -->
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">C#</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-csharp">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-csharp" class="language-cs text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($csharp_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
+            </div>
+
+            <!-- Shell -->
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">Shell</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-shell">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-shell" class="language-shell text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($shell_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
+            </div>
+
+            <!-- API Key 配置说明：只在接口需要 apikey 时显示 -->
+            <?php if (in_array($status, [2, 3], true)): ?>
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">API Key 配置说明</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-apikey-doc">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-apikey-doc" class="language-plaintext text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($apikey_doc_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
+            </div>
+            <?php endif; ?>
+
+            <!-- 词库 -->
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">词库</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-text">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-text" class="language-plaintext text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($dic, ENT_QUOTES, 'UTF-8'); ?></code></pre>
+            </div>
+            <!-- Kotlin -->
+            <div class="code-card">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="font-mono text-sm font-semibold text-gray-700">Kotlin</span>
+                    <button class="copy-code-btn text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100" data-target="example-kotlin">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                </div>
+                <pre id="example-kotlin" class="language-kotlin text-xs p-3 rounded bg-gray-900"><code><?php echo htmlspecialchars($kotlin_ex, ENT_QUOTES, 'UTF-8'); ?></code></pre>
+            </div>
         </div>
     </div>
 </main>
 
 <?php include 'footer.php'; ?>
 
+    <!-- JS功能 -->
     <script>
-    (function(){
-        try {
-            window.addEventListener('error', function(e) {
-                console.warn('[全局错误捕获]', e.message, '@', e.filename || '', ':', e.lineno || '');
-                return true;
-            });
-            window.addEventListener('unhandledrejection', function(e) {
-                console.warn('[未处理Promise拒绝]', e.reason);
-                e.preventDefault();
-            });
-        } catch(_) {}
-    })();
+        // 初始化Highlight.js语法高亮
+        document.addEventListener('DOMContentLoaded', function() {
+            hljs.highlightAll();
+        });
 
-    (function() {
-        'use strict';
+        // 复制接口地址
+        const copyUrlBtn = document.getElementById('copy-url');
+        if (copyUrlBtn) {
+            copyUrlBtn.addEventListener('click', function() {
+                const url = '<?php echo htmlspecialchars($full_url); ?>';
+                const btn = this;
+                const originalHtml = btn.innerHTML;
 
-    })();
-
-    (function() {
-        'use strict';
-
-        function escapeHtml(str) {
-            try {
-                if (str == null) return '';
-                return String(str)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#039;');
-            } catch(e) { return ''; }
-        }
-
-        function doCopy(text, onOk, onFail) {
-            function fallback() {
-                try {
-                    var ta = document.createElement('textarea');
-                    ta.value = text;
-                    ta.setAttribute('readonly', '');
-                    ta.style.position = 'fixed';
-                    ta.style.top = '0';
-                    ta.style.left = '-9999px';
-                    document.body.appendChild(ta);
-                    ta.focus();
-                    ta.select();
-                    ta.setSelectionRange(0, text.length);
-                    var ok = false;
-                    try { ok = document.execCommand('copy'); } catch(_) { ok = false; }
-                    try { document.body.removeChild(ta); } catch(_) {}
-                    if (ok) onOk && onOk(); else onFail && onFail();
-                } catch(_) {
-                    onFail && onFail();
+                function onSuccess() {
+                    btn.innerHTML = '<i class="fas fa-check mr-1"></i> 复制成功';
+                    setTimeout(() => {
+                        btn.innerHTML = originalHtml;
+                    }, 2000);
                 }
-            }
-            try {
-                if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext) {
-                    navigator.clipboard.writeText(text).then(function() { onOk && onOk(); }).catch(fallback);
+
+                function onFail() {
+                    // fallback: 使用textarea方式复制
+                    const textarea = document.createElement('textarea');
+                    textarea.value = url;
+                    textarea.style.position = 'fixed';
+                    textarea.style.left = '-9999px';
+                    textarea.style.top = '-9999px';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    try {
+                        document.execCommand('copy');
+                        document.body.removeChild(textarea);
+                        onSuccess();
+                    } catch (e) {
+                        document.body.removeChild(textarea);
+                        btn.innerHTML = '<i class="fas fa-times mr-1"></i> 复制失败';
+                        setTimeout(() => {
+                            btn.innerHTML = originalHtml;
+                        }, 2000);
+                    }
+                }
+
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(url).then(onSuccess).catch(onFail);
                 } else {
-                    fallback();
+                    onFail();
                 }
-            } catch(_) {
-                fallback();
-            }
+            });
         }
 
-        try {
-            var copyUrlBtn = document.getElementById('copy-url');
-            if (copyUrlBtn) {
-                copyUrlBtn.addEventListener('click', function() {
-                    var url = <?php echo json_encode($full_url, JSON_UNESCAPED_UNICODE); ?>;
-                    var btn = this;
-                    var originalHtml = btn.innerHTML;
-                    doCopy(url, function() {
-                        try {
-                            btn.innerHTML = '<i class="fas fa-check mr-1"></i> 复制成功';
-                            setTimeout(function() { try { btn.innerHTML = originalHtml; } catch(_) {} }, 2000);
-                        } catch(_) {}
-                    }, function() {
-                        try {
-                            btn.innerHTML = '<i class="fas fa-times mr-1"></i> 复制失败';
-                            setTimeout(function() { try { btn.innerHTML = originalHtml; } catch(_) {} }, 2000);
-                        } catch(_) {}
+        // 清空
+        const clearParamsBtn = document.getElementById('clear-params');
+        if (clearParamsBtn) {
+            clearParamsBtn.addEventListener('click', function() {
+                document.querySelectorAll('#params-container input').forEach(input => {
+                    input.value = '';
+                });
+            });
+        }
+
+        const sendRequestBtn = document.getElementById('send-request');
+        if (sendRequestBtn) {
+            sendRequestBtn.addEventListener('click', async function() {
+                const resultContent = document.getElementById('result-content');
+                const responseTimeElement = document.getElementById('response-time');
+                const method = '<?php echo $api_info['method']; ?>';
+                let url = '<?php echo htmlspecialchars($full_url); ?>';
+
+                // 必填参数校验
+                let hasError = false;
+                const requiredInputs = document.querySelectorAll('#params-container input[required]');
+                requiredInputs.forEach(input => {
+                    input.style.borderColor = '';
+                    if (!input.value.trim()) {
+                        input.style.borderColor = '#ef4444';
+                        hasError = true;
+                    }
+                });
+                if (hasError) {
+                    resultContent.innerHTML = '<div style="color:#ef4444;"><i class="fas fa-exclamation-circle mr-1"></i>请填写所有必填参数（红色边框项）</div>';
+                    return;
+                }
+                
+                <?php if ($status === 2): ?>
+                const apikey = document.getElementById('apikey')?.value?.trim();
+                if (apikey) {
+                    url += url.includes('?') ? '&' : '?';
+                    url += 'apikey=' + encodeURIComponent(apikey);
+                }
+                <?php endif; ?>
+
+                // 收集参数
+                const params = {};
+                document.querySelectorAll('#params-container input').forEach(input => {
+                    const paramName = input.getAttribute('data-param-name');
+                    if (paramName && input.value.trim() !== '') {
+                        params[paramName] = input.value.trim();
+                    }
+                });
+
+                // 加载提示
+                resultContent.innerHTML = '正在请求中...';
+                responseTimeElement.textContent = '';
+                this.disabled = true;
+                this.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> 请求中';
+                
+                // 记录开始时间
+                const startTime = performance.now();
+
+                try {
+                    // 拼接参数到URL
+                    if (method === 'GET') {
+                        const urlParams = new URLSearchParams(params);
+                        if (urlParams.toString()) {
+                            url += (url.includes('?') ? '&' : '?') + urlParams.toString();
+                        }
+                    }
+
+                    // 通过后端代理请求，避免前端跨域问题
+                    const proxyUrl = '<?php echo rtrim((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === "on" ? "https" : "http") . "://" . $_SERVER["HTTP_HOST"] . rtrim(dirname($_SERVER["SCRIPT_NAME"]), "/"), "/"); ?>/api_tester/api.php';
+                    const bodyData = {
+                        url: url,
+                        method: method,
+                        headers: {},
+                        body: method !== 'GET' ? new URLSearchParams(params).toString() : '',
+                        api_id: <?php echo $api_id; ?>
+                    };
+
+                    const proxyRes = await fetch(proxyUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(bodyData)
                     });
-                });
-            }
-        } catch(e) { console.warn('copy-url 初始化失败:', e); }
 
-        try {
-            var clearParamsBtn = document.getElementById('clear-params');
-            if (clearParamsBtn) {
-                clearParamsBtn.addEventListener('click', function() {
+                    // 先取文本再解析：代理异常时 res.json() 会直接抛，报错很难懂
+                    const rawText = await proxyRes.text();
+                    let resData;
                     try {
-                        var inputs = document.querySelectorAll('#params-container input');
-                        if (inputs) inputs.forEach(function(input) { input.value = ''; });
-                    } catch(e) { console.warn('clear-params 错误:', e); }
-                });
-            }
-        } catch(e) { console.warn('clear-params 初始化失败:', e); }
+                        resData = JSON.parse(rawText);
+                    } catch (e) {
+                        resultContent.innerHTML = '<div style="color:#ef4444;">代理返回异常（HTTP '
+                            + proxyRes.status + '）：' + escapeHtml(rawText.slice(0, 120) || '(空响应)') + '</div>';
+                        return;
+                    }
 
-        try {
-            var sendRequestBtn = document.getElementById('send-request');
-            if (sendRequestBtn) {
-                sendRequestBtn.addEventListener('click', function() {
-                    try {
-                        var resultContent = document.getElementById('result-content');
-                        var responseTimeElement = document.getElementById('response-time');
-                        var method = <?php echo json_encode($api_info['method'], JSON_UNESCAPED_UNICODE); ?>;
-                        var url = <?php echo json_encode($full_url, JSON_UNESCAPED_UNICODE); ?>;
+                    // cURL 错误
+                    if (resData.code === -2) {
+                        resultContent.innerHTML = `<div style="color:#ef4444;">请求失败：${escapeHtml(resData.msg)}</div>`;
+                        return;
+                    }
+                    if (resData.code !== 0) {
+                        resultContent.innerHTML = `<div style="color:#ef4444;">请求失败：${escapeHtml(resData.msg || '未知错误')}</div>`;
+                        return;
+                    }
 
-                        var hasError = false;
-                        var requiredInputs = document.querySelectorAll('#params-container input[required]');
-                        if (requiredInputs) requiredInputs.forEach(function(input) {
-                            input.style.borderColor = '';
-                            if (!input.value.trim()) {
-                                input.style.borderColor = '#ef4444';
-                                hasError = true;
-                            }
-                        });
-                        if (hasError) {
-                            if (resultContent) resultContent.innerHTML = '<div style="color:#ef4444;"><i class="fas fa-exclamation-circle mr-1"></i>请填写所有必填参数（红色边框项）</div>';
+                    const httpStatus = resData.status;
+                    const respHeaders = resData.headers || {};
+                    const respBody = resData.body || '';
+                    const isBinary = !!resData.binary;
+                    const contentType = pickHeader(respHeaders, 'content-type').toLowerCase();
+
+                    // 处理错误状态码
+                    if (httpStatus >= 400) {
+                        if (contentType.startsWith('image/') || contentType.startsWith('video/') || contentType.startsWith('audio/')) {
+                            // 图片/视频/音频即使状态码异常也尝试展示
+                            await handleProxyResponse(httpStatus, respHeaders, respBody, resultContent, isBinary);
                             return;
                         }
-
-                        <?php if ($status === 2): ?>
-                        var apikeyEl = document.getElementById('apikey');
-                        var apikey = apikeyEl ? (apikeyEl.value || '').trim() : '';
-                        if (apikey) {
-                            url += url.indexOf('?') >= 0 ? '&' : '?';
-                            url += 'apikey=' + encodeURIComponent(apikey);
-                        }
-                        <?php endif; ?>
-
-                        var params = {};
-                        var paramInputs = document.querySelectorAll('#params-container input');
-                        if (paramInputs) paramInputs.forEach(function(input) {
-                            var paramName = input.getAttribute('data-param-name');
-                            if (paramName && input.value.trim() !== '') {
-                                params[paramName] = input.value.trim();
-                            }
-                        });
-
-                        if (resultContent) resultContent.innerHTML = '正在请求中...';
-                        if (responseTimeElement) responseTimeElement.textContent = '';
-                        sendRequestBtn.disabled = true;
-                        sendRequestBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> 请求中';
-
-                        var startTime = (window.performance && performance.now) ? performance.now() : Date.now();
-
-                        function restoreButton() {
-                            try {
-                                sendRequestBtn.disabled = false;
-                                sendRequestBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i> 发送请求';
-                            } catch(_) {}
-                        }
-
-                        function showResult(html) {
-                            if (resultContent) resultContent.innerHTML = html;
-                        }
-
-                        function doRequest() {
-                            var finalUrl = url;
-                            if (method === 'GET') {
-                                var usp = new URLSearchParams(params);
-                                var qs = usp.toString();
-                                if (qs) finalUrl += (finalUrl.indexOf('?') >= 0 ? '&' : '?') + qs;
-                            }
-                            var proxyUrl = <?php echo json_encode(rtrim((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === "on" ? "https" : "http") . "://" . $_SERVER["HTTP_HOST"] . rtrim(dirname($_SERVER["SCRIPT_NAME"]), "/"), "/") . "/api_tester/api.php", JSON_UNESCAPED_UNICODE); ?>;
-                            var bodyData = {
-                                url: finalUrl,
-                                method: method,
-                                headers: {},
-                                body: method !== 'GET' ? new URLSearchParams(params).toString() : '',
-                                api_id: <?php echo intval($api_id); ?>
-                            };
-
-                            fetch(proxyUrl, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify(bodyData)
-                            }).then(function(resp) {
-                                return resp.json().catch(function() { return { code: -1, msg: '返回数据不是合法 JSON' }; });
-                            }).then(function(resData) {
-                                if (!resData) resData = { code: -1, msg: '空响应' };
-                                if (resData.code === -2) {
-                                    showResult('<div style="color:#ef4444;">请求失败：' + escapeHtml(resData.msg) + '</div>');
-                                    return;
-                                }
-                                if (resData.code !== 0) {
-                                    showResult('<div style="color:#ef4444;">请求失败：' + escapeHtml(resData.msg || '未知错误') + '</div>');
-                                    return;
-                                }
-                                var httpStatus = resData.status;
-                                var respHeaders = resData.headers || {};
-                                var respBody = resData.body || '';
-                                var isBinary = !!resData.binary;
-                                var contentType = ((respHeaders['Content-Type'] || respHeaders['content-type'] || '') || '').toLowerCase();
-
-                                if (httpStatus >= 400) {
-                                    if (contentType.indexOf('image/') === 0 || contentType.indexOf('video/') === 0 || contentType.indexOf('audio/') === 0) {
-                                        handleProxyResponse(httpStatus, respHeaders, respBody, resultContent, isBinary);
-                                        return;
-                                    }
-                                    showResult('<div style="color:#ef4444;margin-bottom:8px;">请求失败 (HTTP ' + httpStatus + ')</div><div style="background:#2d2d2d;color:#f8f8f2;padding:10px;border-radius:4px;font-family:monospace;white-space:pre-wrap;max-height:300px;overflow:auto;">' + (escapeHtml(respBody) || '无响应内容') + '</div>');
-                                    return;
-                                }
-                                handleProxyResponse(httpStatus, respHeaders, respBody, resultContent, isBinary);
-                            }).catch(function(err) {
-                                showResult('请求失败：' + escapeHtml(err && err.message ? err.message : String(err)));
-                            }).then(function() {
-                                var endTime = (window.performance && performance.now) ? performance.now() : Date.now();
-                                var rt = (endTime - startTime).toFixed(2);
-                                if (responseTimeElement) responseTimeElement.textContent = '响应时间：' + rt + 'ms';
-                                restoreButton();
-                            });
-                        }
-
-                        doRequest();
-                    } catch(err) {
-                        try {
-                            var rc = document.getElementById('result-content');
-                            if (rc) rc.innerHTML = '请求异常：' + escapeHtml(err && err.message ? err.message : String(err));
-                        } catch(_) {}
-                        try {
-                            sendRequestBtn.disabled = false;
-                            sendRequestBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i> 发送请求';
-                        } catch(_) {}
+                        resultContent.innerHTML = `<div style="color:#ef4444;margin-bottom:8px;">请求失败 (HTTP ${httpStatus})</div><div style="background:#2d2d2d;color:#f8f8f2;padding:10px;border-radius:4px;font-family:monospace;white-space:pre-wrap;max-height:300px;overflow:auto;">${escapeHtml(respBody) || '无响应内容'}</div>`;
+                        return;
                     }
-                });
-            }
-        } catch(e) { console.warn('send-request 初始化失败:', e); }
 
-        function handleProxyResponse(status, headers, body, container, isBinary) {
-            try {
-                if (!container) return;
-                var contentType = ((headers && (headers['Content-Type'] || headers['content-type'])) || '').toLowerCase();
-                if (contentType.indexOf('image/') === 0) {
-                    try {
-                        var raw = isBinary ? atob(body) : new TextEncoder().encode(body);
-                        var bytes = new Uint8Array(raw.length);
-                        for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-                        var blob = new Blob([bytes], { type: contentType });
-                        var imgUrl = URL.createObjectURL(blob);
-                        var img = new Image();
-                        img.onload = function() {
-                            try { container.innerHTML = ''; container.appendChild(img); } catch(_) {}
-                        };
-                        img.onerror = function() { try { container.textContent = '图片加载失败'; } catch(_) {} };
-                        img.src = imgUrl;
-                        img.style.maxWidth = '100%';
-                        img.style.maxHeight = '500px';
-                        img.style.border = '1px solid #ddd';
-                        img.style.display = 'block';
-                        img.style.margin = '0 auto';
-                    } catch(e) { try { container.textContent = '图片处理失败：' + (e.message||''); } catch(_) {} }
-                } else if (contentType.indexOf('video/') === 0) {
-                    try {
-                        var raw2 = isBinary ? atob(body) : new TextEncoder().encode(body);
-                        var bytes2 = new Uint8Array(raw2.length);
-                        for (var j = 0; j < raw2.length; j++) bytes2[j] = raw2.charCodeAt(j);
-                        var blob2 = new Blob([bytes2], { type: contentType });
-                        var videoUrl = URL.createObjectURL(blob2);
-                        container.innerHTML = '<video controls src="' + videoUrl + '" style="max-width:100%;max-height:500px"></video>';
-                    } catch(e) { try { container.textContent = '视频处理失败'; } catch(_) {} }
-                } else if (contentType.indexOf('audio/') === 0) {
-                    try {
-                        var raw3 = isBinary ? atob(body) : new TextEncoder().encode(body);
-                        var bytes3 = new Uint8Array(raw3.length);
-                        for (var k = 0; k < raw3.length; k++) bytes3[k] = raw3.charCodeAt(k);
-                        var blob3 = new Blob([bytes3], { type: contentType });
-                        var audioUrl = URL.createObjectURL(blob3);
-                        container.innerHTML = '<audio controls src="' + audioUrl + '"></audio>';
-                    } catch(e) { try { container.textContent = '音频处理失败'; } catch(_) {} }
-                } else {
-                    try {
-                        var json = JSON.parse(body);
-                        container.textContent = JSON.stringify(json, null, 2);
-                    } catch(e) {
-                        container.textContent = body;
-                    }
+                    // 成功响应
+                    await handleProxyResponse(httpStatus, respHeaders, respBody, resultContent, isBinary);
+
+                } catch (error) {
+                    resultContent.innerHTML = '请求失败：' + escapeHtml(error.message);
+                    console.error('Fetch error:', error);
+                } finally {
+                    // 计算并显示响应时间
+                    const endTime = performance.now();
+                    const responseTime = (endTime - startTime).toFixed(2);
+                    responseTimeElement.textContent = `响应时间：${responseTime}ms`;
+                    
+                    // 恢复按钮状态
+                    this.disabled = false;
+                    this.innerHTML = '<i class="fas fa-paper-plane mr-2"></i> 发送请求';
                 }
-            } catch(e) {
-                try { container.textContent = '响应处理失败：' + (e.message || ''); } catch(_) {}
+            });
+        }
+
+        // HTML转义
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // 大小写无关地取响应头
+        function pickHeader(hdrs, name) {
+            if (!hdrs) return '';
+            const want = name.toLowerCase();
+            for (const k in hdrs) {
+                if (!Object.prototype.hasOwnProperty.call(hdrs, k)) continue;
+                if (String(k).toLowerCase() === want) return String(hdrs[k]);
+            }
+            return '';
+        }
+
+        // 响应体转 Uint8Array
+        // 注意：TextEncoder().encode() 已经返回 Uint8Array，
+        // 以前又对它调 charCodeAt() 会抛 TypeError，导致媒体永远显示不出来。
+        function toBytes(body, isBinary) {
+            body = body || '';
+            if (isBinary) {
+                const bin = atob(body);
+                const arr = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                return arr;
+            }
+            if (typeof TextEncoder !== 'undefined') {
+                return new TextEncoder().encode(body);
+            }
+            const utf8 = unescape(encodeURIComponent(body));
+            const out = new Uint8Array(utf8.length);
+            for (let j = 0; j < utf8.length; j++) out[j] = utf8.charCodeAt(j);
+            return out;
+        }
+
+        // 处理代理返回的响应内容
+        async function handleProxyResponse(status, headers, body, container, isBinary) {
+            const contentType = pickHeader(headers, 'content-type').toLowerCase();
+
+            if (contentType.startsWith('image/')) {
+                // base64解码为二进制，创建Blob展示图片
+                const bytes = toBytes(body, isBinary);
+                const blob = new Blob([bytes], { type: contentType });
+                const imgUrl = URL.createObjectURL(blob);
+                const img = new Image();
+                img.onload = function() {
+                    container.innerHTML = '';
+                    container.appendChild(img);
+                };
+                img.src = imgUrl;
+                img.style.maxWidth = '100%';
+                img.style.maxHeight = '500px';
+                img.style.border = '1px solid #ddd';
+                img.style.display = 'block';
+                img.style.margin = '0 auto';
+            } else if (contentType.startsWith('video/')) {
+                const bytes = toBytes(body, isBinary);
+                const blob = new Blob([bytes], { type: contentType });
+                const videoUrl = URL.createObjectURL(blob);
+                container.innerHTML = `<video controls src="${videoUrl}" style="max-width:100%;max-height:500px"></video>`;
+            } else if (contentType.startsWith('audio/')) {
+                const bytes = toBytes(body, isBinary);
+                const blob = new Blob([bytes], { type: contentType });
+                const audioUrl = URL.createObjectURL(blob);
+                container.innerHTML = `<audio controls src="${audioUrl}"></audio>`;
+            } else {
+                // JSON 或纯文本
+                try {
+                    const json = JSON.parse(body);
+                    container.textContent = JSON.stringify(json, null, 2);
+                } catch (e) {
+                    container.textContent = body;
+                }
             }
         }
-        window.__detailHandleProxyResponse = handleProxyResponse;
 
-        try {
-            var copyCodeBtns = document.querySelectorAll('.copy-code-btn');
-            if (copyCodeBtns && copyCodeBtns.length) {
-                copyCodeBtns.forEach(function(btn) {
-                    btn.addEventListener('click', function(ev) {
+        // 复制代码示例
+        document.querySelectorAll('.copy-code-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const targetId = this.getAttribute('data-target');
+                const codeBlock = document.querySelector(`#${targetId} code`);
+                if (codeBlock) {
+                    const code = codeBlock.innerText;
+                    const originalHtml = this.innerHTML;
+
+                    function onSuccess() {
+                        const btn = this;
+                        btn.innerHTML = '<i class="fas fa-check mr-1"></i>已复制';
+                        setTimeout(() => {
+                            btn.innerHTML = originalHtml;
+                        }, 2000);
+                    }
+
+                    function fallbackCopy(text) {
+                        const textarea = document.createElement('textarea');
+                        textarea.value = text;
+                        textarea.style.position = 'fixed';
+                        textarea.style.left = '-9999px';
+                        textarea.style.top = '-9999px';
+                        textarea.style.opacity = '0';
+                        document.body.appendChild(textarea);
+                        textarea.select();
                         try {
-                            if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-                        } catch(_) {}
-                        try {
-                            var targetId = btn.getAttribute('data-target');
-                            var codeBlock = targetId ? document.querySelector('#' + targetId + ' code') : null;
-                            if (!codeBlock) {
-                                try { alert('找不到代码块'); } catch(_) {}
-                                return;
-                            }
-                            var code = codeBlock.innerText || codeBlock.textContent || '';
-                            var originalHtml = btn.innerHTML;
-                            doCopy(code, function() {
-                                try {
-                                    btn.innerHTML = '<i class="fas fa-check mr-1"></i>已复制';
-                                    setTimeout(function() { try { btn.innerHTML = originalHtml; } catch(_) {} }, 2000);
-                                } catch(_) {}
-                            }, function() {
-                                try {
-                                    btn.innerHTML = '<i class="fas fa-times mr-1"></i>失败';
-                                    setTimeout(function() { try { btn.innerHTML = originalHtml; } catch(_) {} }, 2000);
-                                } catch(_) {}
-                            });
-                        } catch(e) { console.warn('copy-code 错误:', e); }
-                    });
-                });
-            }
-        } catch(e) { console.warn('copy-code-btn 初始化失败:', e); }
-
-        try {
-            var codeTabs = document.querySelectorAll('.code-tab');
-            var codePanels = document.querySelectorAll('.code-block-panel');
-            var codeTitle = document.getElementById('codeTitle');
-
-            var langMap = {
-                'example-curl': 'shell',
-                'example-python': 'python',
-                'example-php': 'php',
-                'example-js': 'javascript',
-                'example-java': 'java',
-                'example-go': 'go',
-                'example-csharp': 'cs',
-                'example-shell': 'shell',
-                'example-kotlin': 'kotlin',
-                'example-text': null,
-                'example-apikey-doc': null
-            };
-
-            function activateTab(targetId, tabBtn) {
-                codePanels.forEach(function(p) { try { p.classList.add('hidden'); } catch(_) {} });
-                var target = document.getElementById(targetId);
-                if (target) {
-                    try { target.classList.remove('hidden'); } catch(_) {}
-                    try {
-                        if (window.hljs) {
-                            var lang = langMap[targetId];
-                            if (lang && window.__loadHLJSLang) {
-                                window.__loadHLJSLang(lang).then(function() {
-                                    try {
-                                        var el = target.querySelector('code');
-                                        if (el && !el.dataset.hljsDone) {
-                                            window.hljs.highlightElement(el);
-                                            el.dataset.hljsDone = '1';
-                                        }
-                                    } catch(_) {}
-                                });
-                            } else {
-                                var el = target.querySelector('code');
-                                if (el && !el.dataset.hljsDone) {
-                                    window.hljs.highlightElement(el);
-                                    el.dataset.hljsDone = '1';
-                                }
-                            }
+                            document.execCommand('copy');
+                            document.body.removeChild(textarea);
+                            return true;
+                        } catch (e) {
+                            document.body.removeChild(textarea);
+                            return false;
                         }
-                    } catch(_) {}
-                }
-                codeTabs.forEach(function(t) { try { t.classList.remove('active'); } catch(_) {} });
-                if (tabBtn) {
-                    try { tabBtn.classList.add('active'); } catch(_) {}
-                    if (codeTitle) codeTitle.textContent = tabBtn.textContent.trim() || '';
-                }
-            }
+                    }
 
-            codeTabs.forEach(function(tab) {
-                tab.addEventListener('click', function(ev) {
-                    try { if (ev) ev.preventDefault(); } catch(_) {}
-                    var targetId = tab.getAttribute('data-target');
-                    if (targetId) activateTab(targetId, tab);
-                });
+                    if (navigator.clipboard && window.isSecureContext) {
+                        navigator.clipboard.writeText(code).then(() => {
+                            this.innerHTML = '<i class="fas fa-check mr-1"></i>已复制';
+                            setTimeout(() => {
+                                this.innerHTML = originalHtml;
+                            }, 2000);
+                        }).catch(() => {
+                            if (fallbackCopy(code)) {
+                                this.innerHTML = '<i class="fas fa-check mr-1"></i>已复制';
+                                setTimeout(() => {
+                                    this.innerHTML = originalHtml;
+                                }, 2000);
+                            } else {
+                                alert('复制失败，请手动选择复制');
+                            }
+                        });
+                    } else {
+                        if (fallbackCopy(code)) {
+                            this.innerHTML = '<i class="fas fa-check mr-1"></i>已复制';
+                            setTimeout(() => {
+                                this.innerHTML = originalHtml;
+                            }, 2000);
+                        } else {
+                            alert('复制失败，请手动选择复制');
+                        }
+                    }
+                }
             });
-            
-            setTimeout(function() {
-                try { activateTab('example-curl', document.querySelector('.code-tab.active')); } catch(_) {}
-            }, 100);
-        } catch(e) { console.warn('code tabs 初始化失败:', e); }
-    })();
+        });
     </script>
 
